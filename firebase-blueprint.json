@@ -1,0 +1,1047 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted marker granting administrative privileges to a specific UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated ERP user profile and assigned RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "roleId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "department": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "roleId", "department", "status", "createdAt", "updatedAt"]
+    },
+    "RoleDefinition": {
+      "title": "RoleDefinition",
+      "description": "Granular RBAC permission matrix across Sales, Accounting, Inventory, HR, and Settings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 240 },
+        "isSystem": { "type": "boolean" },
+        "salesView": { "type": "boolean" },
+        "salesCreate": { "type": "boolean" },
+        "salesEdit": { "type": "boolean" },
+        "salesDelete": { "type": "boolean" },
+        "salesApprove": { "type": "boolean" },
+        "accountingView": { "type": "boolean" },
+        "accountingCreate": { "type": "boolean" },
+        "accountingEdit": { "type": "boolean" },
+        "accountingDelete": { "type": "boolean" },
+        "accountingPost": { "type": "boolean" },
+        "inventoryView": { "type": "boolean" },
+        "inventoryCreate": { "type": "boolean" },
+        "inventoryEdit": { "type": "boolean" },
+        "inventoryDelete": { "type": "boolean" },
+        "inventoryAdjust": { "type": "boolean" },
+        "hrView": { "type": "boolean" },
+        "hrCreate": { "type": "boolean" },
+        "hrEdit": { "type": "boolean" },
+        "hrDelete": { "type": "boolean" },
+        "hrSalaryView": { "type": "boolean" },
+        "settingsView": { "type": "boolean" },
+        "settingsManageRbac": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "description", "isSystem",
+        "salesView", "salesCreate", "salesEdit", "salesDelete", "salesApprove",
+        "accountingView", "accountingCreate", "accountingEdit", "accountingDelete", "accountingPost",
+        "inventoryView", "inventoryCreate", "inventoryEdit", "inventoryDelete", "inventoryAdjust",
+        "hrView", "hrCreate", "hrEdit", "hrDelete", "hrSalaryView",
+        "settingsView", "settingsManageRbac", "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Inventory catalog item with unit prices and real-time stock quantities.",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "costPrice": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "qtyOnHand": { "type": "number" },
+        "qtyReserved": { "type": "number" },
+        "minStock": { "type": "number" },
+        "warehouse": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sku", "name", "category", "unit", "costPrice", "salePrice", "qtyOnHand", "qtyReserved", "minStock", "warehouse", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "StockMove": {
+      "title": "StockMove",
+      "description": "Inbound, outbound, or adjustment warehouse stock movement.",
+      "type": "object",
+      "properties": {
+        "reference": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "moveType": { "type": "string", "enum": ["in", "out", "adjust"] },
+        "quantity": { "type": "number" },
+        "warehouse": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "partnerName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["draft", "done", "cancelled"] },
+        "note": { "type": "string", "maxLength": 300 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reference", "productId", "productName", "moveType", "quantity", "warehouse", "partnerName", "status", "note", "ownerId", "createdAt", "updatedAt"]
+    },
+    "SalesOrder": {
+      "title": "SalesOrder",
+      "description": "Quotation and confirmed sales order linked to inventory and accounting.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 30 },
+        "salespersonName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "orderDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["quotation", "confirmed", "delivered", "invoiced", "cancelled"] },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "taxRate": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "invoiceStatus": { "type": "string", "enum": ["to_invoice", "invoiced", "nothing"] },
+        "deliveryStatus": { "type": "string", "enum": ["pending", "done"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "customerName", "customerPhone", "salespersonName", "orderDate", "status", "items", "subtotal", "taxRate", "taxAmount", "totalAmount", "invoiceStatus", "deliveryStatus", "notes", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Customer invoice or vendor bill in Accounting.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "type": { "type": "string", "enum": ["customer_invoice", "vendor_bill"] },
+        "partnerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sourceOrderNumber": { "type": "string", "maxLength": 40 },
+        "invoiceDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "dueDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "untaxedAmount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "posted", "paid", "cancelled"] },
+        "paymentMethod": { "type": "string", "enum": ["bank", "cash", "transfer"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceNumber", "type", "partnerName", "sourceOrderNumber", "invoiceDate", "dueDate", "untaxedAmount", "taxAmount", "totalAmount", "amountPaid", "status", "paymentMethod", "ownerId", "createdAt", "updatedAt"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "General ledger double-entry accounting journal entry.",
+      "type": "object",
+      "properties": {
+        "entryNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "journal": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "reference": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "debitAccount": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "creditAccount": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "posted"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entryNumber", "date", "journal", "reference", "debitAccount", "creditAccount", "amount", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Employee directory record with department, job title, and compensation.",
+      "type": "object",
+      "properties": {
+        "empCode": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "jobTitle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "workEmail": { "type": "string", "maxLength": 120 },
+        "workPhone": { "type": "string", "maxLength": 30 },
+        "contractType": { "type": "string", "enum": ["full_time", "probation", "part_time"] },
+        "baseSalary": { "type": "number" },
+        "joinDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["active", "on_leave", "terminated"] },
+        "uid": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["empCode", "fullName", "department", "jobTitle", "workEmail", "workPhone", "contractType", "baseSalary", "joinDate", "status", "uid", "ownerId", "createdAt", "updatedAt"]
+    },
+    "LeaveRequest": {
+      "title": "LeaveRequest",
+      "description": "HR time-off / leave request requiring manager approval.",
+      "type": "object",
+      "properties": {
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "leaveType": { "type": "string", "enum": ["annual", "sick", "unpaid", "remote"] },
+        "startDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "endDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "days": { "type": "number" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "approved", "refused"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employeeId", "employeeName", "department", "leaveType", "startDate", "endDate", "days", "reason", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "DiscussChannel": {
+      "title": "DiscussChannel",
+      "description": "Internal discussion channel, direct chat, meeting room, AI, live chat, or WhatsApp thread.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "channelType": { "type": "string", "enum": ["channel", "chat", "meeting", "ai", "livechat", "whatsapp"] },
+        "description": { "type": "string", "maxLength": 300 },
+        "categoryName": { "type": "string", "maxLength": 80 },
+        "isJoined": { "type": "boolean" },
+        "unreadCount": { "type": "number" },
+        "lastMessage": { "type": "string", "maxLength": 300 },
+        "lastMessageDate": { "type": "string", "maxLength": 30 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "channelType", "description", "categoryName", "isJoined", "unreadCount", "lastMessage", "lastMessageDate", "ownerId", "createdAt", "updatedAt"]
+    },
+    "DiscussMessage": {
+      "title": "DiscussMessage",
+      "description": "Message inside a DiscussChannel.",
+      "type": "object",
+      "properties": {
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["channelId", "authorName", "authorUid", "body", "createdAt"]
+    },
+    "DiscussCategory": {
+      "title": "DiscussCategory",
+      "description": "Channel category grouping.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "channelsSummary": { "type": "string", "maxLength": 200 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "channelsSummary", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CannedResponse": {
+      "title": "CannedResponse",
+      "description": "Shortcut canned response template.",
+      "type": "object",
+      "properties": {
+        "shortcut": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "substitution": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shortcut", "substitution", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "DiscussCallRecord": {
+      "title": "DiscussCallRecord",
+      "description": "Voice/video call log entry.",
+      "type": "object",
+      "properties": {
+        "conversationName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "startedAt": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "endedAt": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "durationLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "hasAudio": { "type": "boolean" },
+        "hasVideo": { "type": "boolean" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["conversationName", "startedAt", "endedAt", "durationLabel", "hasAudio", "hasVideo", "ownerId", "createdAt"]
+    },
+    "DiscussRole": {
+      "title": "DiscussRole",
+      "description": "Discuss channel role definition.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "membersSummary": { "type": "string", "maxLength": 240 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "membersSummary", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "MeetingRoom": {
+      "title": "MeetingRoom",
+      "description": "Physical or virtual company meeting room available for scheduling and tablet kiosk mode.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "location": { "type": "string", "maxLength": 100 },
+        "capacity": { "type": "number" },
+        "amenities": { "type": "string", "maxLength": 200 },
+        "color": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "location", "capacity", "amenities", "color", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "RoomBooking": {
+      "title": "RoomBooking",
+      "description": "Time-slot reservation for a meeting room.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "organizerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "startHour": { "type": "number" },
+        "endHour": { "type": "number" },
+        "attendeesCount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["confirmed", "cancelled"] },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "roomId", "roomName", "organizerName", "date", "startHour", "endHour", "attendeesCount", "notes", "status", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CalendarEvent": {
+      "title": "CalendarEvent",
+      "description": "Scheduled calendar meeting or activity.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "calendarId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "calendarName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "startHour": { "type": "number" },
+        "endHour": { "type": "number" },
+        "allDay": { "type": "boolean" },
+        "location": { "type": "string", "maxLength": 120 },
+        "guests": { "type": "string", "maxLength": 240 },
+        "reminderLabel": { "type": "string", "maxLength": 80 },
+        "tagLabel": { "type": "string", "maxLength": 60 },
+        "color": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "description": { "type": "string", "maxLength": 300 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "calendarId", "calendarName", "date", "startHour", "endHour", "allDay", "location", "guests", "reminderLabel", "tagLabel", "color", "description", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CalendarSource": {
+      "title": "CalendarSource",
+      "description": "User or shared calendar definition with visibility and Google Sync toggle.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sharedWith": { "type": "string", "maxLength": 160 },
+        "visibility": { "type": "string", "enum": ["Public by default", "Private", "Internal Users"] },
+        "googleSync": { "type": "boolean" },
+        "color": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerName", "sharedWith", "visibility", "googleSync", "color", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AppointmentType": {
+      "title": "AppointmentType",
+      "description": "Shareable appointment booking template or custom schedule.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "templateKey": { "type": "string", "enum": ["meeting", "video", "table", "resource", "paid_consulting", "paid_seats"] },
+        "description": { "type": "string", "maxLength": 240 },
+        "durationMinutes": { "type": "number" },
+        "location": { "type": "string", "maxLength": 120 },
+        "price": { "type": "number" },
+        "bookingsCount": { "type": "number" },
+        "published": { "type": "boolean" },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "templateKey", "description", "durationMinutes", "location", "price", "bookingsCount", "published", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AppointmentBooking": {
+      "title": "AppointmentBooking",
+      "description": "Individual appointment reservation linked to an AppointmentType.",
+      "type": "object",
+      "properties": {
+        "appointmentTypeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appointmentTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "guestName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "guestEmail": { "type": "string", "maxLength": 160 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "startHour": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["checked_in", "booked", "cancelled", "no_show", "requested"] },
+        "resourceName": { "type": "string", "maxLength": 100 },
+        "staffName": { "type": "string", "maxLength": 100 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appointmentTypeId", "appointmentTitle", "guestName", "guestEmail", "date", "startHour", "durationMinutes", "status", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "WorkLocation": {
+      "title": "WorkLocation",
+      "description": "Employee work location (Home, Office, Other).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 160 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "address", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CalendarReminder": {
+      "title": "CalendarReminder",
+      "description": "Calendar alarm, email, or SMS reminder rule.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "channel": { "type": "string", "enum": ["notification", "email", "sms"] },
+        "subtitle": { "type": "string", "maxLength": 100 },
+        "minutesBefore": { "type": "number" },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "channel", "subtitle", "minutesBefore", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CalendarTag": {
+      "title": "CalendarTag",
+      "description": "Event categorization tag with color indicator.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "color": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "color", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "TodoItem": {
+      "title": "TodoItem",
+      "description": "Personal To-Do task organized into Odoo Kanban stages (Hộp thư đến, Hôm nay, Tuần này, Tháng này, Để sau).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 500 },
+        "stage": { "type": "string", "enum": ["inbox", "today", "this_week", "this_month", "later"] },
+        "priority": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "done"] },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "activitySummary": { "type": "string", "maxLength": 160 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "stage", "priority", "status", "dueDate", "activitySummary", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AppointmentQuestion": {
+      "title": "AppointmentQuestion",
+      "description": "Booking intake question shown to customers when scheduling an appointment.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "placeholder": { "type": "string", "maxLength": 120 },
+        "questionType": { "type": "string", "enum": ["phone", "text", "select", "checkbox"] },
+        "predefinedAnswers": { "type": "string", "maxLength": 300 },
+        "isDefault": { "type": "boolean" },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "placeholder", "questionType", "predefinedAnswers", "isDefault", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AppointmentResource": {
+      "title": "AppointmentResource",
+      "description": "Bookable appointment resource such as a table, room, court, or equipment.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "availableOn": { "type": "string", "maxLength": 120 },
+        "linkedResources": { "type": "string", "maxLength": 160 },
+        "shareable": { "type": "boolean" },
+        "bookingsCount": { "type": "number" },
+        "capacity": { "type": "number" },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "availableOn", "linkedResources", "shareable", "bookingsCount", "capacity", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AppointmentClosingDay": {
+      "title": "AppointmentClosingDay",
+      "description": "Closing day / blackout window blocking appointments for a schedule, resource, or user.",
+      "type": "object",
+      "properties": {
+        "startDate": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "endDate": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "reason": { "type": "string", "maxLength": 200 },
+        "appointmentTitle": { "type": "string", "maxLength": 120 },
+        "resourceName": { "type": "string", "maxLength": 120 },
+        "staffName": { "type": "string", "maxLength": 120 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["startDate", "endDate", "reason", "appointmentTitle", "resourceName", "staffName", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AppointmentAnswer": {
+      "title": "AppointmentAnswer",
+      "description": "Recorded booker answer to an AppointmentQuestion for a booking.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appointmentTypeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appointmentTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "questionTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "textAnswer": { "type": "string", "maxLength": 500 },
+        "selectedOption": { "type": "string", "maxLength": 200 },
+        "guestName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "appointmentTypeId", "appointmentTitle", "questionTitle", "textAnswer", "selectedOption", "guestName", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AppointmentRating": {
+      "title": "AppointmentRating",
+      "description": "Post-appointment satisfaction rating submitted by a booker.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appointmentTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "guestName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "score": { "type": "number" },
+        "sentiment": { "type": "string", "enum": ["satisfied", "neutral", "dissatisfied"] },
+        "comment": { "type": "string", "maxLength": 500 },
+        "ratedDate": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "appointmentTitle", "guestName", "score", "sentiment", "comment", "ratedDate", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "KnowledgeArticle": {
+      "title": "KnowledgeArticle",
+      "description": "Internal Knowledge Base article, workspace folder, template, or private note.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "iconEmoji": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "titleColor": { "type": "string", "maxLength": 20 },
+        "category": { "type": "string", "enum": ["workspace", "private"] },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "parentTitle": { "type": "string", "maxLength": 160 },
+        "body": { "type": "string", "maxLength": 15000 },
+        "isFavorite": { "type": "boolean" },
+        "isTemplate": { "type": "boolean" },
+        "isLocked": { "type": "boolean" },
+        "isTrashed": { "type": "boolean" },
+        "sharedAccess": { "type": "string", "enum": ["private", "internal", "public"] },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdDateLabel": { "type": "string", "maxLength": 40 },
+        "scope": { "type": "string", "enum": ["company", "private"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "iconEmoji", "titleColor", "category", "parentId", "parentTitle", "body", "isFavorite", "isTemplate", "isLocked", "isTrashed", "sharedAccess", "authorName", "createdDateLabel", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "KnowledgeComment": {
+      "title": "KnowledgeComment",
+      "description": "Discussion comment attached to a KnowledgeArticle.",
+      "type": "object",
+      "properties": {
+        "articleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["articleId", "authorName", "authorUid", "body", "createdAt"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "Company or individual contact record with address, industry, tags, and next activity.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "isCompany": { "type": "boolean" },
+        "parentCompany": { "type": "string", "maxLength": 120 },
+        "jobTitle": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "mobile": { "type": "string", "maxLength": 30 },
+        "website": { "type": "string", "maxLength": 160 },
+        "vat": { "type": "string", "maxLength": 40 },
+        "street": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 80 },
+        "stateName": { "type": "string", "maxLength": 80 },
+        "zip": { "type": "string", "maxLength": 20 },
+        "countryName": { "type": "string", "maxLength": 80 },
+        "industryName": { "type": "string", "maxLength": 120 },
+        "tagNames": { "type": "string", "maxLength": 240 },
+        "activitySummary": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "avatarColor": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name", "isCompany", "parentCompany", "jobTitle", "email", "phone", "mobile", "website", "vat",
+        "street", "city", "stateName", "zip", "countryName", "industryName", "tagNames", "activitySummary", "notes",
+        "avatarColor", "scope", "ownerId", "createdAt", "updatedAt"
+      ]
+    },
+    "ContactTag": {
+      "title": "ContactTag",
+      "description": "Categorized tag for grouping and filtering contacts.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "categoryName": { "type": "string", "maxLength": 80 },
+        "color": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "categoryName", "color", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ContactCity": {
+      "title": "ContactCity",
+      "description": "Configured city with postal code, state, and country for partner addresses.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "zipCode": { "type": "string", "maxLength": 20 },
+        "countryName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "stateName": { "type": "string", "maxLength": 80 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "zipCode", "countryName", "stateName", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CrmLead": {
+      "title": "CrmLead",
+      "description": "CRM sales opportunity or lead tracked across pipeline stages and activities.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "partnerName": { "type": "string", "maxLength": 120 },
+        "contactName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "expectedRevenue": { "type": "number" },
+        "probability": { "type": "number" },
+        "stageId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stageName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "teamId": { "type": "string", "maxLength": 128 },
+        "teamName": { "type": "string", "maxLength": 80 },
+        "salespersonName": { "type": "string", "maxLength": 100 },
+        "priority": { "type": "number" },
+        "tagNames": { "type": "string", "maxLength": 240 },
+        "expectedClosing": { "type": "string", "maxLength": 20 },
+        "nextActivityType": { "type": "string", "maxLength": 60 },
+        "nextActivitySummary": { "type": "string", "maxLength": 160 },
+        "nextActivityDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["open", "won", "lost"] },
+        "lostReason": { "type": "string", "maxLength": 160 },
+        "source": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name", "partnerName", "contactName", "email", "phone", "expectedRevenue", "probability",
+        "stageId", "stageName", "teamId", "teamName", "salespersonName", "priority", "tagNames",
+        "expectedClosing", "nextActivityType", "nextActivitySummary", "nextActivityDate", "status",
+        "lostReason", "source", "notes", "scope", "ownerId", "createdAt", "updatedAt"
+      ]
+    },
+    "CrmStage": {
+      "title": "CrmStage",
+      "description": "CRM Kanban pipeline stage configuration.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sequence": { "type": "number" },
+        "isWon": { "type": "boolean" },
+        "teamName": { "type": "string", "maxLength": 80 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "sequence", "isWon", "teamName", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CrmTeam": {
+      "title": "CrmTeam",
+      "description": "CRM sales team with email alias and team leader.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "emailAlias": { "type": "string", "maxLength": 160 },
+        "leaderName": { "type": "string", "maxLength": 100 },
+        "inPipeline": { "type": "boolean" },
+        "inQuotations": { "type": "boolean" },
+        "accentColor": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "emailAlias", "leaderName", "inPipeline", "inQuotations", "accentColor", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CrmActivityType": {
+      "title": "CrmActivityType",
+      "description": "CRM activity type configuration (Call, Email, Meeting, To-Do, Document, Sign).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "defaultSummary": { "type": "string", "maxLength": 160 },
+        "delayCount": { "type": "number" },
+        "delayUnit": { "type": "string", "enum": ["days", "weeks", "months"] },
+        "category": { "type": "string", "maxLength": 60 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "defaultSummary", "delayCount", "delayUnit", "category", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CrmActivityPlan": {
+      "title": "CrmActivityPlan",
+      "description": "Reusable sequence of CRM lead activities.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "assignedUsers": { "type": "string", "maxLength": 160 },
+        "activitiesSummary": { "type": "string", "maxLength": 300 },
+        "stepsCount": { "type": "number" },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "assignedUsers", "activitiesSummary", "stepsCount", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CrmTag": {
+      "title": "CrmTag",
+      "description": "CRM opportunity classification tag.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "color": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "color", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CrmLostReason": {
+      "title": "CrmLostReason",
+      "description": "Configured reason why a CRM opportunity was lost.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CrmLeadMiningRequest": {
+      "title": "CrmLeadMiningRequest",
+      "description": "Lead generation mining request filtered by country, industry, and size.",
+      "type": "object",
+      "properties": {
+        "requestCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "leadCount": { "type": "number" },
+        "countryName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "industryName": { "type": "string", "maxLength": 120 },
+        "companySize": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["draft", "done"] },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestCode", "leadCount", "countryName", "industryName", "companySize", "status", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CrmActivityLog": {
+      "title": "CrmActivityLog",
+      "description": "Completed CRM lead activity log entry used for activity reporting.",
+      "type": "object",
+      "properties": {
+        "leadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "leadName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "activityType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 160 },
+        "completedBy": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "completedMonth": { "type": "string", "minLength": 7, "maxLength": 10 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leadId", "leadName", "activityType", "summary", "completedBy", "completedMonth", "scope", "ownerId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Super admin lookup documents."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User profiles and RBAC role assignments (PII isolated to owner or admin)."
+    },
+    "/roles/{roleId}": {
+      "schema": { "$ref": "#/entities/RoleDefinition" },
+      "description": "Granular RBAC permission definitions per module."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Inventory product catalog."
+    },
+    "/stockMoves/{moveId}": {
+      "schema": { "$ref": "#/entities/StockMove" },
+      "description": "Warehouse inbound/outbound/adjustment movements."
+    },
+    "/salesOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/SalesOrder" },
+      "description": "Sales quotations and confirmed orders."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Accounting customer invoices and vendor bills."
+    },
+    "/journalEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "Double-entry accounting journal entries."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "HR employee records (PII restricted to HR role, owner, or admin)."
+    },
+    "/leaveRequests/{leaveId}": {
+      "schema": { "$ref": "#/entities/LeaveRequest" },
+      "description": "Employee leave requests and approvals."
+    },
+    "/discussChannels/{channelId}": {
+      "schema": { "$ref": "#/entities/DiscussChannel" },
+      "description": "Discuss channels and conversations."
+    },
+    "/discussChannels/{channelId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DiscussMessage" },
+      "description": "Messages belonging to a Discuss channel."
+    },
+    "/discussCategories/{categoryId}": {
+      "schema": { "$ref": "#/entities/DiscussCategory" },
+      "description": "Discuss channel categories."
+    },
+    "/cannedResponses/{cannedId}": {
+      "schema": { "$ref": "#/entities/CannedResponse" },
+      "description": "Discuss canned response shortcuts."
+    },
+    "/discussCallHistory/{callId}": {
+      "schema": { "$ref": "#/entities/DiscussCallRecord" },
+      "description": "Discuss voice and video call logs."
+    },
+    "/discussRoles/{dRoleId}": {
+      "schema": { "$ref": "#/entities/DiscussRole" },
+      "description": "Discuss moderation and member roles."
+    },
+    "/meetingRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/MeetingRoom" },
+      "description": "Company meeting rooms configured for booking and tablet displays."
+    },
+    "/roomBookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/RoomBooking" },
+      "description": "Scheduled meeting room bookings."
+    },
+    "/calendarEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/CalendarEvent" },
+      "description": "Calendar meetings and scheduled activities."
+    },
+    "/calendarSources/{sourceId}": {
+      "schema": { "$ref": "#/entities/CalendarSource" },
+      "description": "User and shared calendars with Google Sync preferences."
+    },
+    "/appointmentTypes/{apptId}": {
+      "schema": { "$ref": "#/entities/AppointmentType" },
+      "description": "Configured appointment booking schedules."
+    },
+    "/appointmentBookings/{abId}": {
+      "schema": { "$ref": "#/entities/AppointmentBooking" },
+      "description": "Booked appointments feeding into reporting pivot."
+    },
+    "/workLocations/{locId}": {
+      "schema": { "$ref": "#/entities/WorkLocation" },
+      "description": "Work locations (Home, Office, Other)."
+    },
+    "/calendarReminders/{remId}": {
+      "schema": { "$ref": "#/entities/CalendarReminder" },
+      "description": "Calendar notification/email/SMS reminder presets."
+    },
+    "/calendarTags/{tagId}": {
+      "schema": { "$ref": "#/entities/CalendarTag" },
+      "description": "Event tags and color codes."
+    },
+    "/todoItems/{todoId}": {
+      "schema": { "$ref": "#/entities/TodoItem" },
+      "description": "Personal To-Do tasks across Odoo stages."
+    },
+    "/appointmentQuestions/{questionId}": {
+      "schema": { "$ref": "#/entities/AppointmentQuestion" },
+      "description": "Configurable booking intake questions for Appointments."
+    },
+    "/appointmentResources/{resourceId}": {
+      "schema": { "$ref": "#/entities/AppointmentResource" },
+      "description": "Bookable appointment resources (tables, courts, meeting rooms)."
+    },
+    "/appointmentClosingDays/{closingId}": {
+      "schema": { "$ref": "#/entities/AppointmentClosingDay" },
+      "description": "Appointment blackout and closing days."
+    },
+    "/appointmentAnswers/{answerId}": {
+      "schema": { "$ref": "#/entities/AppointmentAnswer" },
+      "description": "Customer intake question responses per appointment booking."
+    },
+    "/appointmentRatings/{ratingId}": {
+      "schema": { "$ref": "#/entities/AppointmentRating" },
+      "description": "Customer post-appointment satisfaction ratings."
+    },
+    "/knowledgeArticles/{articleId}": {
+      "schema": { "$ref": "#/entities/KnowledgeArticle" },
+      "description": "Internal Knowledge Base articles, templates, workspace docs, and private notes."
+    },
+    "/knowledgeArticles/{articleId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/KnowledgeComment" },
+      "description": "Comments belonging to a KnowledgeArticle."
+    },
+    "/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/Contact" },
+      "description": "Company and individual partner contact directory."
+    },
+    "/contactTags/{tagId}": {
+      "schema": { "$ref": "#/entities/ContactTag" },
+      "description": "Contact tags with category and color."
+    },
+    "/contactCities/{cityId}": {
+      "schema": { "$ref": "#/entities/ContactCity" },
+      "description": "Configured cities for partner addresses."
+    },
+    "/crmLeads/{leadId}": {
+      "schema": { "$ref": "#/entities/CrmLead" },
+      "description": "CRM opportunities and leads across pipeline stages."
+    },
+    "/crmStages/{stageId}": {
+      "schema": { "$ref": "#/entities/CrmStage" },
+      "description": "CRM pipeline stages."
+    },
+    "/crmTeams/{teamId}": {
+      "schema": { "$ref": "#/entities/CrmTeam" },
+      "description": "CRM sales teams."
+    },
+    "/crmActivityTypes/{typeId}": {
+      "schema": { "$ref": "#/entities/CrmActivityType" },
+      "description": "CRM activity type presets."
+    },
+    "/crmActivityPlans/{planId}": {
+      "schema": { "$ref": "#/entities/CrmActivityPlan" },
+      "description": "CRM lead activity plans."
+    },
+    "/crmTags/{tagId}": {
+      "schema": { "$ref": "#/entities/CrmTag" },
+      "description": "CRM tags."
+    },
+    "/crmLostReasons/{reasonId}": {
+      "schema": { "$ref": "#/entities/CrmLostReason" },
+      "description": "CRM lost reason options."
+    },
+    "/crmLeadMiningRequests/{reqId}": {
+      "schema": { "$ref": "#/entities/CrmLeadMiningRequest" },
+      "description": "CRM lead mining requests."
+    },
+    "/crmActivityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/CrmActivityLog" },
+      "description": "Completed CRM activity logs for reporting."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ROAR ERP",
+  "description": "Hệ thống hoạch định nguồn lực doanh nghiệp tổng thể tích hợp Bán hàng, Kế toán, Nhân sự, Kho hàng và Phân quyền chi tiết.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
