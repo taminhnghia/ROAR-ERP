@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   doc,
   serverTimestamp,
@@ -26,6 +26,7 @@ interface HrModuleProps {
   role: RoleDefinition;
   employees: Employee[];
   leaveRequests: LeaveRequest[];
+  deepLink?: { query: string; nonce: number } | null;
 }
 
 export const HrModule: React.FC<HrModuleProps> = ({
@@ -35,8 +36,15 @@ export const HrModule: React.FC<HrModuleProps> = ({
   role,
   employees,
   leaveRequests,
+  deepLink,
 }) => {
   const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    if (deepLink?.query) {
+      setSearch(deepLink.query);
+    }
+  }, [deepLink?.nonce]);
   const [showEmpModal, setShowEmpModal] = useState(false);
   const [showLeaveModal, setShowLeaveModal] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);

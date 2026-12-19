@@ -121,7 +121,11 @@
         "customerPhone": { "type": "string", "maxLength": 30 },
         "salespersonName": { "type": "string", "minLength": 1, "maxLength": 80 },
         "orderDate": { "type": "string", "minLength": 8, "maxLength": 20 },
-        "status": { "type": "string", "enum": ["quotation", "confirmed", "delivered", "invoiced", "cancelled"] },
+        "promisedDelivery": { "type": "string", "maxLength": 30 },
+        "activitySummary": { "type": "string", "maxLength": 160 },
+        "templateName": { "type": "string", "maxLength": 120 },
+        "teamName": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["quotation", "sent", "confirmed", "delivered", "invoiced", "cancelled"] },
         "items": { "type": "array" },
         "subtotal": { "type": "number" },
         "taxRate": { "type": "number" },
@@ -860,6 +864,83 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["leadId", "leadName", "activityType", "summary", "completedBy", "completedMonth", "scope", "ownerId", "createdAt"]
+    },
+    "SalesMarketplace": {
+      "title": "SalesMarketplace",
+      "description": "Connected Lazada, Shopee, TikTok Shop, or Amazon marketplace shop/account.",
+      "type": "object",
+      "properties": {
+        "platform": { "type": "string", "enum": ["lazada", "shopee", "tiktok", "amazon"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "accountHandle": { "type": "string", "maxLength": 120 },
+        "region": { "type": "string", "maxLength": 60 },
+        "defaultSalesperson": { "type": "string", "maxLength": 100 },
+        "lastOrderSync": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["active", "inactive", "pending"] },
+        "isActive": { "type": "boolean" },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platform", "name", "accountHandle", "region", "defaultSalesperson", "lastOrderSync", "status", "isActive", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "SalesAmazonOffer": {
+      "title": "SalesAmazonOffer",
+      "description": "Amazon SKU offer mapped to internal ERP product and fulfillment channel.",
+      "type": "object",
+      "properties": {
+        "marketplaceName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "amazonSku": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "fulfillmentChannel": { "type": "string", "enum": ["FBA", "FBM"] },
+        "syncInventory": { "type": "boolean" },
+        "price": { "type": "number" },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["marketplaceName", "productId", "productName", "amazonSku", "fulfillmentChannel", "syncInventory", "price", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "SalesQuotationTemplate": {
+      "title": "SalesQuotationTemplate",
+      "description": "Reusable quotation template with default line items, signature, and online payment flags.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "templateType": { "type": "string", "enum": ["quotation", "order"] },
+        "validityDays": { "type": "number" },
+        "onlineSignature": { "type": "boolean" },
+        "onlinePayment": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "items": { "type": "array" },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "templateType", "validityDays", "onlineSignature", "onlinePayment", "notes", "items", "scope", "ownerId", "createdAt", "updatedAt"]
+    },
+    "SalesProviderConfig": {
+      "title": "SalesProviderConfig",
+      "description": "Delivery or payment provider activation and configuration record.",
+      "type": "object",
+      "properties": {
+        "providerType": { "type": "string", "enum": ["delivery", "payment"] },
+        "providerKey": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "status": { "type": "string", "enum": ["disabled", "test", "enabled"] },
+        "feeAmount": { "type": "number" },
+        "apiKeyLabel": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "scope": { "type": "string", "enum": ["company"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["providerType", "providerKey", "name", "status", "feeAmount", "apiKeyLabel", "notes", "scope", "ownerId", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -1042,6 +1123,22 @@
     "/crmActivityLogs/{logId}": {
       "schema": { "$ref": "#/entities/CrmActivityLog" },
       "description": "Completed CRM activity logs for reporting."
+    },
+    "/salesMarketplaces/{mktId}": {
+      "schema": { "$ref": "#/entities/SalesMarketplace" },
+      "description": "Sales e-commerce marketplace stores and accounts (Lazada, Shopee, TikTok Shop, Amazon)."
+    },
+    "/salesAmazonOffers/{offerId}": {
+      "schema": { "$ref": "#/entities/SalesAmazonOffer" },
+      "description": "Amazon SKU product offers and fulfillment settings."
+    },
+    "/salesQuotationTemplates/{tplId}": {
+      "schema": { "$ref": "#/entities/SalesQuotationTemplate" },
+      "description": "Sales quotation and order templates."
+    },
+    "/salesProviderConfigs/{cfgId}": {
+      "schema": { "$ref": "#/entities/SalesProviderConfig" },
+      "description": "Delivery and payment provider configuration overrides."
     }
   }
 }

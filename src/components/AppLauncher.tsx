@@ -6,6 +6,7 @@ import { OdooIcon } from './OdooIcon';
 
 interface AppLauncherProps {
   role: RoleDefinition;
+  isSuperAdmin?: boolean;
   hasData: boolean;
   seeding: boolean;
   onSeedDemo: () => void;
@@ -25,6 +26,7 @@ const CATEGORIES: { id: string; label: string }[] = [
 
 export const AppLauncher: React.FC<AppLauncherProps> = ({
   role,
+  isSuperAdmin = false,
   hasData,
   seeding,
   onSeedDemo,
@@ -34,6 +36,7 @@ export const AppLauncher: React.FC<AppLauncherProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
 
   const canAccess = (perm?: PermissionKey): boolean => {
+    if (isSuperAdmin) return true;
     if (!perm) return true;
     return Boolean(role[perm]);
   };
@@ -64,10 +67,10 @@ export const AppLauncher: React.FC<AppLauncherProps> = ({
             <CheckCircle2 className="w-3.5 h-3.5 text-amber-700 shrink-0" />
             <span>
               <strong>ROAR ERP</strong> · Vai trò:{' '}
-              <strong>{role.name}</strong> · Tích hợp Bán hàng, Kế toán, Kho hàng, Nhân sự & Phân quyền RBAC
+              <strong>{isSuperAdmin ? 'Super Admin (Toàn quyền)' : role.name}</strong> · Tích hợp Bán hàng, Kế toán, Kho hàng, Nhân sự & Phân quyền RBAC
             </span>
           </div>
-          {!hasData && role.settingsManageRbac && (
+          {!hasData && (isSuperAdmin || role.settingsManageRbac) && (
             <button
               type="button"
               disabled={seeding}

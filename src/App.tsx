@@ -37,7 +37,9 @@ import {
   BOOTSTRAP_ADMIN_EMAILS,
   db,
   handleFirestoreError,
+  isSuperAdminEmail,
   OperationType,
+  SUPER_ADMIN_EMAIL,
 } from './firebase';
 import { ensureDefaultRolesSeeded, seedErpDemoData } from './services/erpSeed';
 import {
@@ -79,7 +81,11 @@ import {
   Product,
   RoleDefinition,
   RoomBooking,
+  SalesAmazonOffer,
+  SalesMarketplace,
   SalesOrder,
+  SalesProviderConfig,
+  SalesQuotationTemplate,
   StockMove,
   TodoItem,
   UserAccount,
@@ -247,14 +253,67 @@ const MODULE_NAV_TABS: Record<string, { title: string; tabs: NavTab[] }> = {
   },
   overview: {
     title: 'Báo cáo tổng quan',
-    tabs: [{ id: 'dashboard', label: 'Bảng điều hành' }],
+    tabs: [
+      { id: 'dashboards_main', label: 'Báo cáo tổng quan' },
+      {
+        id: 'config_menu',
+        label: 'Cấu hình',
+        subItems: [
+          { id: 'config_settings', label: 'Cài đặt' },
+          { id: 'config_manage', label: 'Quản lý bảng điều khiển' },
+        ],
+      },
+    ],
   },
   sales: {
     title: 'Bán hàng',
     tabs: [
-      { id: 'orders', label: 'Đơn bán hàng' },
-      { id: 'quotations', label: 'Báo giá' },
-      { id: 'customers', label: 'Khách hàng' },
+      {
+        id: 'orders_menu',
+        label: 'Đơn hàng',
+        subItems: [
+          { id: 'quotations', label: 'Báo giá' },
+          { id: 'orders', label: 'Đơn hàng' },
+          { id: 'customers', label: 'Khách hàng' },
+        ],
+      },
+      {
+        id: 'products_menu',
+        label: 'Sản phẩm',
+        subItems: [{ id: 'products', label: 'Sản phẩm' }],
+      },
+      {
+        id: 'marketplaces_menu',
+        label: 'Marketplaces',
+        subItems: [
+          { id: 'mkt_lazada_shops', label: 'Cửa hàng', section: 'Lazada' },
+          { id: 'mkt_shopee_shops', label: 'Cửa hàng', section: 'Shopee' },
+          { id: 'mkt_tiktok_shops', label: 'Shops', section: 'TikTok Shop' },
+          { id: 'mkt_amazon_accounts', label: 'Các tài khoản', section: 'Amazon' },
+          { id: 'mkt_amazon_offers', label: 'Ưu đãi', section: 'Amazon' },
+        ],
+      },
+      {
+        id: 'reporting_menu',
+        label: 'Báo cáo',
+        subItems: [
+          { id: 'report_sales', label: 'Bán hàng' },
+          { id: 'report_salesperson', label: 'Chuyên viên sales' },
+          { id: 'report_product', label: 'Sản phẩm' },
+          { id: 'report_customer', label: 'Khách hàng' },
+        ],
+      },
+      {
+        id: 'config_menu',
+        label: 'Cấu hình',
+        subItems: [
+          { id: 'config_settings', label: 'Cài đặt' },
+          { id: 'config_teams', label: 'Teams' },
+          { id: 'config_deliveries', label: 'Deliveries' },
+          { id: 'config_payments', label: 'Payments' },
+          { id: 'config_templates', label: 'Templates' },
+        ],
+      },
     ],
   },
   accounting: {
@@ -347,9 +406,18 @@ export default function App() {
   const [crmLostReasons, setCrmLostReasons] = useState<CrmLostReason[]>([]);
   const [crmLeadMiningRequests, setCrmLeadMiningRequests] = useState<CrmLeadMiningRequest[]>([]);
   const [crmActivityLogs, setCrmActivityLogs] = useState<CrmActivityLog[]>([]);
+  const [salesMarketplaces, setSalesMarketplaces] = useState<SalesMarketplace[]>([]);
+  const [salesAmazonOffers, setSalesAmazonOffers] = useState<SalesAmazonOffer[]>([]);
+  const [salesQuotationTemplates, setSalesQuotationTemplates] = useState<SalesQuotationTemplate[]>([]);
+  const [salesProviderConfigs, setSalesProviderConfigs] = useState<SalesProviderConfig[]>([]);
 
   const [activeModule, setActiveModule] = useState<string>('home');
   const [activeTab, setActiveTab] = useState<string>('home');
+  const [deepLink, setDeepLink] = useState<{
+    module: string;
+    query: string;
+    nonce: number;
+  } | null>(null);
   const [previewRoleId, setPreviewRoleId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [accessNotice, setAccessNotice] = useState<string | null>(null);
@@ -367,21 +435,24 @@ export default function App() {
       }
 
       try {
+        const isSuperUser = Boolean(fbUser.email && isSuperAdminEmail(fbUser.email));
         const isBootstrapEmail =
-          Boolean(fbUser.email && BOOTSTRAP_ADMIN_EMAILS.includes(fbUser.email)) &&
+          Boolean(fbUser.email && BOOTSTRAP_ADMIN_EMAILS.includes(fbUser.email.trim().toLowerCase())) &&
           fbUser.emailVerified;
 
-        if (isBootstrapEmail) {
-          const adminRef = doc(db, 'admins', fbUser.uid);
-          const adminSnap = await getDoc(adminRef);
-          if (!adminSnap.exists()) {
-            await setDoc(adminRef, {
-              uid: fbUser.uid,
-              email: fbUser.email || BOOTSTRAP_ADMIN_EMAILS[0],
-              createdAt: serverTimestamp(),
-            });
+        if (isSuperUser || isBootstrapEmail) {
+          if (fbUser.emailVerified) {
+            const adminRef = doc(db, 'admins', fbUser.uid);
+            const adminSnap = await getDoc(adminRef);
+            if (!adminSnap.exists()) {
+              await setDoc(adminRef, {
+                uid: fbUser.uid,
+                email: fbUser.email || SUPER_ADMIN_EMAIL,
+                createdAt: serverTimestamp(),
+              });
+            }
+            await ensureDefaultRolesSeeded();
           }
-          await ensureDefaultRolesSeeded();
           setIsAdmin(true);
         } else {
           const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid));
@@ -395,8 +466,8 @@ export default function App() {
             uid: fbUser.uid,
             displayName: (fbUser.displayName || fbUser.email || 'Thành viên').slice(0, 100),
             email: fbUser.email || '',
-            roleId: isBootstrapEmail ? 'admin' : 'viewer',
-            department: isBootstrapEmail ? 'Ban Giám Đốc' : 'Văn phòng',
+            roleId: isSuperUser || isBootstrapEmail ? 'admin' : 'viewer',
+            department: isSuperUser ? 'Chủ sở hữu / Super Admin' : isBootstrapEmail ? 'Ban Giám Đốc' : 'Văn phòng',
             status: 'active',
           };
           await setDoc(userRef, {
@@ -407,17 +478,29 @@ export default function App() {
           setUserProfile(newProfile);
         } else {
           const existingProfile = userSnap.data() as UserAccount;
-          if (isBootstrapEmail && existingProfile.roleId !== 'admin') {
+          if (
+            isSuperUser &&
+            (existingProfile.roleId !== 'admin' ||
+              existingProfile.status !== 'active' ||
+              existingProfile.department !== 'Chủ sở hữu / Super Admin')
+          ) {
             await setDoc(
               userRef,
               {
                 ...existingProfile,
                 roleId: 'admin',
+                department: 'Chủ sở hữu / Super Admin',
+                status: 'active',
                 updatedAt: serverTimestamp(),
               },
               { merge: true }
             );
-            setUserProfile({ ...existingProfile, roleId: 'admin' });
+            setUserProfile({
+              ...existingProfile,
+              roleId: 'admin',
+              department: 'Chủ sở hữu / Super Admin',
+              status: 'active',
+            });
           } else {
             setUserProfile(existingProfile);
           }
@@ -430,22 +513,37 @@ export default function App() {
     return unsub;
   }, []);
 
+  const isSuperAdmin = useMemo(
+    () => Boolean(user?.email && isSuperAdminEmail(user.email)),
+    [user?.email]
+  );
+
+  const hasAdminAccess = isSuperAdmin || isAdmin;
+
   // Real role derived from Firestore profile + roles collection
+  // Super Admin (taminhnghia.com@gmail.com) always retains all permissions unrestricted
   const realRole = useMemo(() => {
+    if (isSuperAdmin) {
+      return {
+        ...DEFAULT_ROLES[0],
+        name: 'Super Admin',
+        description: 'Quyền cao nhất trên toàn hệ thống, truy cập không giới hạn mọi phân hệ.',
+      };
+    }
     if (isAdmin) {
       return roles.find((r) => r.id === 'admin') || DEFAULT_ROLES[0];
     }
     const assigned = roles.find((r) => r.id === userProfile?.roleId);
     return assigned || roles.find((r) => r.id === 'viewer') || DEFAULT_ROLES[6];
-  }, [isAdmin, roles, userProfile?.roleId]);
+  }, [isSuperAdmin, isAdmin, roles, userProfile?.roleId]);
 
-  // Effective role (allows Admin to simulate any role in UI)
+  // Effective role (allows Admin / Super Admin to simulate any role in UI)
   const effectiveRole = useMemo(() => {
-    if (isAdmin && previewRoleId) {
+    if (hasAdminAccess && previewRoleId) {
       return roles.find((r) => r.id === previewRoleId) || realRole;
     }
     return realRole;
-  }, [isAdmin, previewRoleId, roles, realRole]);
+  }, [hasAdminAccess, previewRoleId, roles, realRole]);
 
   // 2. Live Subscriptions gated on auth + profileReady + realRole permissions
   useEffect(() => {
@@ -454,7 +552,7 @@ export default function App() {
     const unsubs: (() => void)[] = [];
 
     // Roles subscription
-    const rolesQ = isAdmin
+    const rolesQ = hasAdminAccess
       ? query(collection(db, 'roles'), limit(50))
       : query(collection(db, 'roles'), where('isSystem', 'in', [true, false]), limit(50));
     unsubs.push(
@@ -480,8 +578,8 @@ export default function App() {
       )
     );
 
-    // Users list (Admin only)
-    if (isAdmin) {
+    // Users list (Admin & Super Admin)
+    if (hasAdminAccess) {
       unsubs.push(
         onSnapshot(
           query(collection(db, 'users'), limit(100)),
@@ -495,7 +593,7 @@ export default function App() {
 
     // Inventory Products
     const prodQ =
-      isAdmin || realRole.inventoryView || realRole.salesView
+      hasAdminAccess || realRole.inventoryView || realRole.salesView
         ? query(collection(db, 'products'), limit(100))
         : query(collection(db, 'products'), where('ownerId', '==', user.uid), limit(100));
     unsubs.push(
@@ -1014,15 +1112,63 @@ export default function App() {
       )
     );
 
+    // Sales Marketplaces, Amazon Offers, Quotation Templates, Provider Configs
+    if (hasAdminAccess || realRole.salesView) {
+      const mktQ = hasAdminAccess
+        ? query(collection(db, 'salesMarketplaces'), limit(100))
+        : query(collection(db, 'salesMarketplaces'), where('scope', '==', 'company'), limit(100));
+      unsubs.push(
+        onSnapshot(
+          mktQ,
+          (snap) => setSalesMarketplaces(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SalesMarketplace, 'id'>) }))),
+          (err) => handleFirestoreError(err, OperationType.LIST, 'salesMarketplaces')
+        )
+      );
+
+      const amzOfferQ = hasAdminAccess
+        ? query(collection(db, 'salesAmazonOffers'), limit(100))
+        : query(collection(db, 'salesAmazonOffers'), where('scope', '==', 'company'), limit(100));
+      unsubs.push(
+        onSnapshot(
+          amzOfferQ,
+          (snap) => setSalesAmazonOffers(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SalesAmazonOffer, 'id'>) }))),
+          (err) => handleFirestoreError(err, OperationType.LIST, 'salesAmazonOffers')
+        )
+      );
+
+      const tplQ = hasAdminAccess
+        ? query(collection(db, 'salesQuotationTemplates'), limit(100))
+        : query(collection(db, 'salesQuotationTemplates'), where('scope', '==', 'company'), limit(100));
+      unsubs.push(
+        onSnapshot(
+          tplQ,
+          (snap) => setSalesQuotationTemplates(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SalesQuotationTemplate, 'id'>) }))),
+          (err) => handleFirestoreError(err, OperationType.LIST, 'salesQuotationTemplates')
+        )
+      );
+
+      const provQ = hasAdminAccess
+        ? query(collection(db, 'salesProviderConfigs'), limit(100))
+        : query(collection(db, 'salesProviderConfigs'), where('scope', '==', 'company'), limit(100));
+      unsubs.push(
+        onSnapshot(
+          provQ,
+          (snap) => setSalesProviderConfigs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SalesProviderConfig, 'id'>) }))),
+          (err) => handleFirestoreError(err, OperationType.LIST, 'salesProviderConfigs')
+        )
+      );
+    }
+
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [authReady, profileReady, user, isAdmin, realRole]);
+  }, [authReady, profileReady, user, isAdmin, isSuperAdmin, hasAdminAccess, realRole]);
 
-  const navigateToModule = (moduleId: string) => {
+  const navigateToModule = (moduleId: string, targetTab?: string, targetQuery?: string) => {
     setAccessNotice(null);
     const tile = ODOO_APP_TILES.find((t) => t.id === moduleId);
-    if (tile?.requiredPerm && !effectiveRole[tile.requiredPerm]) {
+    const isActiveSuperAdmin = isSuperAdmin && !previewRoleId;
+    if (!isActiveSuperAdmin && tile?.requiredPerm && !effectiveRole[tile.requiredPerm]) {
       setAccessNotice(
         `Vai trò "${effectiveRole.name}" hiện không có quyền truy cập phân hệ "${tile.label}".`
       );
@@ -1032,6 +1178,17 @@ export default function App() {
     }
 
     setActiveModule(moduleId);
+    if (targetQuery !== undefined) {
+      setDeepLink({ module: moduleId, query: targetQuery, nonce: Date.now() });
+    } else {
+      setDeepLink(null);
+    }
+
+    if (targetTab) {
+      setActiveTab(targetTab);
+      return;
+    }
+
     const meta = MODULE_NAV_TABS[moduleId];
     if (meta && meta.tabs.length > 0) {
       const firstTab = meta.tabs[0];
@@ -1101,7 +1258,8 @@ export default function App() {
         onNavigateModule={navigateToModule}
         userDisplayName={userProfile?.displayName || user.displayName || 'Người dùng'}
         userEmail={user.email || ''}
-        isAdmin={isAdmin}
+        isAdmin={hasAdminAccess}
+        isSuperAdmin={isSuperAdmin}
         roles={roles}
         effectiveRole={effectiveRole}
         previewRoleId={previewRoleId}
@@ -1130,6 +1288,7 @@ export default function App() {
       ) : activeModule === 'home' ? (
         <AppLauncher
           role={effectiveRole}
+          isSuperAdmin={isSuperAdmin && !previewRoleId}
           hasData={hasData}
           seeding={seeding}
           onSeedDemo={handleSeedDemo}
@@ -1163,7 +1322,7 @@ export default function App() {
           onSelectTab={setActiveTab}
           uid={user.uid}
           userDisplayName={userProfile?.displayName || user.displayName || 'Thành viên'}
-          isAdmin={isAdmin}
+          isAdmin={hasAdminAccess}
           rooms={meetingRooms}
           bookings={roomBookings}
         />
@@ -1173,7 +1332,7 @@ export default function App() {
           onSelectTab={setActiveTab}
           uid={user.uid}
           userDisplayName={userProfile?.displayName || user.displayName || 'Thành viên'}
-          isAdmin={isAdmin}
+          isAdmin={hasAdminAccess}
           events={calendarEvents}
           calendars={calendarSources}
           appointmentTypes={appointmentTypes}
@@ -1186,7 +1345,7 @@ export default function App() {
         <TodoModule
           uid={user.uid}
           userDisplayName={userProfile?.displayName || user.displayName || 'Tim'}
-          isAdmin={isAdmin}
+          isAdmin={hasAdminAccess}
           items={todoItems}
         />
       ) : activeModule === 'appointments' ? (
@@ -1195,7 +1354,7 @@ export default function App() {
           onSelectTab={setActiveTab}
           uid={user.uid}
           userDisplayName={userProfile?.displayName || user.displayName || 'Thành viên'}
-          isAdmin={isAdmin}
+          isAdmin={hasAdminAccess}
           appointmentTypes={appointmentTypes}
           appointmentBookings={appointmentBookings}
           questions={appointmentQuestions}
@@ -1212,7 +1371,7 @@ export default function App() {
           onSelectTab={setActiveTab}
           uid={user.uid}
           userDisplayName={userProfile?.displayName || user.displayName || 'Tim'}
-          isAdmin={isAdmin}
+          isAdmin={hasAdminAccess}
           articles={knowledgeArticles}
         />
       ) : activeModule === 'contacts' ? (
@@ -1221,10 +1380,11 @@ export default function App() {
           onSelectTab={setActiveTab}
           uid={user.uid}
           userDisplayName={userProfile?.displayName || user.displayName || 'Tim'}
-          isAdmin={isAdmin}
+          isAdmin={hasAdminAccess}
           contacts={contacts}
           tags={contactTags}
           cities={contactCities}
+          deepLink={deepLink?.module === 'contacts' ? deepLink : null}
         />
       ) : activeModule === 'crm' ? (
         <CrmModule
@@ -1232,7 +1392,7 @@ export default function App() {
           onSelectTab={setActiveTab}
           uid={user.uid}
           userDisplayName={userProfile?.displayName || user.displayName || 'Tim'}
-          isAdmin={isAdmin}
+          isAdmin={hasAdminAccess}
           leads={crmLeads}
           stages={crmStages}
           teams={crmTeams}
@@ -1243,43 +1403,94 @@ export default function App() {
           miningRequests={crmLeadMiningRequests}
           activityLogs={crmActivityLogs}
           salesOrders={salesOrders}
+          invoices={invoices}
           contacts={contacts}
           products={products}
+          deepLink={deepLink?.module === 'crm' ? deepLink : null}
+          onNavigateModule={navigateToModule}
         />
       ) : activeModule === 'overview' ? (
         <DashboardOverview
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
           role={effectiveRole}
+          isSuperAdmin={isSuperAdmin && !previewRoleId}
           salesOrders={salesOrders}
           invoices={invoices}
+          journalEntries={journalEntries}
           products={products}
+          stockMoves={stockMoves}
           employees={employees}
           leaveRequests={leaveRequests}
+          crmLeads={crmLeads}
+          crmStages={crmStages}
+          crmTeams={crmTeams}
+          crmLostReasons={crmLostReasons}
+          crmActivityLogs={crmActivityLogs}
+          crmLeadMiningRequests={crmLeadMiningRequests}
+          contacts={contacts}
+          discussChannels={discussChannels}
+          discussCallHistory={discussCallHistory}
+          appointmentTypes={appointmentTypes}
+          appointmentBookings={appointmentBookings}
+          appointmentRatings={appointmentRatings}
+          todoItems={todoItems}
+          calendarEvents={calendarEvents}
+          roomBookings={roomBookings}
+          meetingRooms={meetingRooms}
+          knowledgeArticles={knowledgeArticles}
+          salesMarketplaces={salesMarketplaces}
+          salesAmazonOffers={salesAmazonOffers}
+          salesQuotationTemplates={salesQuotationTemplates}
           onNavigateModule={navigateToModule}
         />
       ) : activeModule === 'sales' ? (
         <SalesModule
           activeTab={activeTab}
+          onSelectTab={setActiveTab}
           uid={user.uid}
-          userDisplayName={userProfile?.displayName || user.displayName || ''}
+          userDisplayName={userProfile?.displayName || user.displayName || 'Tim'}
+          isAdmin={hasAdminAccess}
           role={effectiveRole}
           salesOrders={salesOrders}
           products={products}
+          contacts={contacts}
+          crmTeams={crmTeams}
+          crmLeads={crmLeads}
+          stockMoves={stockMoves}
+          invoices={invoices}
+          salesMarketplaces={salesMarketplaces}
+          salesAmazonOffers={salesAmazonOffers}
+          salesQuotationTemplates={salesQuotationTemplates}
+          salesProviderConfigs={salesProviderConfigs}
+          deepLink={deepLink?.module === 'sales' ? deepLink : null}
+          onNavigateModule={navigateToModule}
         />
       ) : activeModule === 'accounting' ? (
         <AccountingModule
           activeTab={activeTab}
+          onSelectTab={setActiveTab}
           uid={user.uid}
           role={effectiveRole}
           invoices={invoices}
           journalEntries={journalEntries}
+          salesOrders={salesOrders}
+          stockMoves={stockMoves}
+          deepLink={deepLink?.module === 'accounting' ? deepLink : null}
+          onNavigateModule={navigateToModule}
         />
       ) : activeModule === 'inventory' ? (
         <InventoryModule
           activeTab={activeTab}
+          onSelectTab={setActiveTab}
           uid={user.uid}
           role={effectiveRole}
           products={products}
           stockMoves={stockMoves}
+          salesOrders={salesOrders}
+          invoices={invoices}
+          deepLink={deepLink?.module === 'inventory' ? deepLink : null}
+          onNavigateModule={navigateToModule}
         />
       ) : activeModule === 'hr' ||
         activeModule === 'timeoff' ||
@@ -1297,11 +1508,13 @@ export default function App() {
           role={effectiveRole}
           employees={employees}
           leaveRequests={leaveRequests}
+          deepLink={deepLink?.module === 'hr' ? deepLink : null}
         />
       ) : activeModule === 'settings' ? (
         <SettingsRbacModule
           activeTab={activeTab}
-          isAdmin={isAdmin}
+          isAdmin={hasAdminAccess}
+          isSuperAdmin={isSuperAdmin}
           role={effectiveRole}
           roles={roles}
           users={usersList}

@@ -24,6 +24,7 @@ interface TopBarProps {
   userDisplayName: string;
   userEmail: string;
   isAdmin: boolean;
+  isSuperAdmin?: boolean;
   roles: RoleDefinition[];
   effectiveRole: RoleDefinition;
   previewRoleId: string | null;
@@ -41,6 +42,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   userDisplayName,
   userEmail,
   isAdmin,
+  isSuperAdmin = false,
   roles,
   effectiveRole,
   previewRoleId,
@@ -177,7 +179,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <span className="text-xs font-semibold text-slate-700 hidden sm:inline">
-            ROAR · {effectiveRole.name}
+            ROAR · {isSuperAdmin && !previewRoleId ? 'Super Admin' : effectiveRole.name}
           </span>
           <span className="w-6 h-6 rounded-md bg-[#714B67] text-white text-xs font-bold flex items-center justify-center">
             {initials}
@@ -198,7 +200,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </p>
                 <p className="text-xs text-slate-500 truncate">{userEmail}</p>
                 <p className="text-xs text-[#714B67] font-medium mt-1">
-                  Vai trò hiện tại: {effectiveRole.name}
+                  Vai trò hiện tại:{' '}
+                  {isSuperAdmin && !previewRoleId
+                    ? 'Super Admin (Quyền cao nhất)'
+                    : effectiveRole.name}
                 </p>
               </div>
 
@@ -217,7 +222,9 @@ export const TopBar: React.FC<TopBarProps> = ({
                     }}
                     className="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-slate-50 text-slate-800 focus:outline-none focus:border-[#714B67]"
                   >
-                    <option value="">Vai trò thực tế (Admin)</option>
+                    <option value="">
+                      Vai trò thực tế ({isSuperAdmin ? 'Super Admin' : 'Admin'})
+                    </option>
                     {roles.map((r) => (
                       <option key={r.id} value={r.id}>
                         Mô phỏng: {r.name}
@@ -228,7 +235,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               )}
 
               <div className="flex flex-col gap-1">
-                {effectiveRole.settingsView && (
+                {(isSuperAdmin || effectiveRole.settingsView) && (
                   <button
                     type="button"
                     onClick={() => {

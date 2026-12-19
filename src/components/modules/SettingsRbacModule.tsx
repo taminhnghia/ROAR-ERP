@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { doc, serverTimestamp, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { Plus, ShieldCheck, Trash2, Check, X } from 'lucide-react';
+import { Crown, Plus, ShieldCheck, Trash2, Check, X } from 'lucide-react';
 import { PERMISSION_GROUPS } from '../../data/defaultRoles';
-import { db, handleFirestoreError, OperationType } from '../../firebase';
+import { db, handleFirestoreError, isSuperAdminEmail, OperationType } from '../../firebase';
 import { PermissionKey, RoleDefinition, UserAccount } from '../../types/erp';
 import { sanitizeId } from '../../utils/format';
 
 interface SettingsRbacModuleProps {
   activeTab: string;
   isAdmin: boolean;
+  isSuperAdmin?: boolean;
   role: RoleDefinition;
   roles: RoleDefinition[];
   users: UserAccount[];
@@ -18,6 +19,7 @@ interface SettingsRbacModuleProps {
 export const SettingsRbacModule: React.FC<SettingsRbacModuleProps> = ({
   activeTab,
   isAdmin,
+  isSuperAdmin = false,
   role,
   roles,
   users,
@@ -32,7 +34,7 @@ export const SettingsRbacModule: React.FC<SettingsRbacModuleProps> = ({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const canManage = isAdmin || role.settingsManageRbac;
+  const canManage = isSuperAdmin || isAdmin || role.settingsManageRbac;
   const activeEditRole =
     roles.find((r) => r.id === selectedRoleId) || roles[0] || role;
 
@@ -41,7 +43,7 @@ export const SettingsRbacModule: React.FC<SettingsRbacModuleProps> = ({
     permKey: PermissionKey
   ) => {
     if (!canManage) return;
-    if (targetRole.id === 'admin' && permKey === 'settingsManageRbac') return;
+    if (targetRole.id === 'admin' && (!isSuperAdmin || permKey === 'settingsManageRbac')) return;
     setBusy(true);
     try {
       await updateDoc(doc(db, 'roles', targetRole.id), {
@@ -124,6 +126,13 @@ export const SettingsRbacModule: React.FC<SettingsRbacModuleProps> = ({
     nextDept: string
   ) => {
     if (!canManage) return;
+    const targetIsSuper = isSuperAdminEmail(user.email);
+    if (targetIsSuper) return;
+    if (!isSuperAdmin && (user.roleId === 'admin' || nextRoleId === 'admin')) {
+      setFeedback('Chỉ Super Admin (taminhnghia.com@gmail.com) mới có quyền phân bổ hoặc thay đổi vai trò Quản trị viên.');
+      return;
+    }
+
     setBusy(true);
     try {
       await updateDoc(doc(db, 'users', user.uid), {
@@ -132,6 +141,19 @@ export const SettingsRbacModule: React.FC<SettingsRbacModuleProps> = ({
         department: nextDept.slice(0, 80),
         updatedAt: serverTimestamp(),
       });
+
+      if (isSuperAdmin && user.uid !== currentUid) {
+        if (nextRoleId === 'admin' && user.roleId !== 'admin') {
+          await setDoc(doc(db, 'admins', user.uid), {
+            uid: user.uid,
+            email: user.email,
+            createdAt: serverTimestamp(),
+          });
+        } else if (nextRoleId !== 'admin' && user.roleId === 'admin') {
+          await deleteDoc(doc(db, 'admins', user.uid));
+        }
+      }
+
       setFeedback(`Đã cập nhật phân quyền cho tài khoản ${user.email}.`);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}`);
@@ -181,63 +203,95 @@ export const SettingsRbacModule: React.FC<SettingsRbacModuleProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  users.map((u) => (
-                    <tr key={u.uid} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-medium text-slate-900">
-                        {u.displayName}
-                        {u.uid === currentUid && (
-                          <span className="ml-2 text-[11px] text-[#714B67] font-normal">
-                            (Bạn)
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-xs font-mono text-slate-600">
-                        {u.email}
-                      </td>
-                      <td className="py-3 px-4 text-xs text-slate-700">
-                        {u.department || 'Văn phòng'}
-                      </td>
-                      <td className="py-3 px-4">
-                        <select
-                          disabled={!canManage || busy}
-                          value={u.roleId}
-                          onChange={(e) =>
-                            handleUpdateUserRole(
-                              u,
-                              e.target.value,
-                              u.status,
-                              u.department
-                            )
-                          }
-                          className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-md"
-                        >
-                          {roles.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.name}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-3 px-4">
-                        <select
-                          disabled={!canManage || busy || u.uid === currentUid}
-                          value={u.status}
-                          onChange={(e) =>
-                            handleUpdateUserRole(
-                              u,
-                              u.roleId,
-                              e.target.value as 'active' | 'inactive',
-                              u.department
-                            )
-                          }
-                          className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-md"
-                        >
-                          <option value="active">Đang hoạt động</option>
-                          <option value="inactive">Tạm khóa</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))
+                  users.map((u) => {
+                    const targetIsSuper = isSuperAdminEmail(u.email);
+                    const targetIsAdmin = u.roleId === 'admin';
+                    const roleSelectLocked =
+                      !canManage ||
+                      busy ||
+                      targetIsSuper ||
+                      (!isSuperAdmin && targetIsAdmin);
+                    const statusSelectLocked =
+                      !canManage ||
+                      busy ||
+                      u.uid === currentUid ||
+                      targetIsSuper ||
+                      (!isSuperAdmin && targetIsAdmin);
+
+                    return (
+                      <tr key={u.uid} className="hover:bg-slate-50/70">
+                        <td className="py-3 px-4 font-medium text-slate-900">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span>{u.displayName}</span>
+                            {u.uid === currentUid && (
+                              <span className="text-[11px] text-[#714B67] font-normal">
+                                (Bạn)
+                              </span>
+                            )}
+                            {targetIsSuper && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#714B67] text-white text-[10px] font-bold">
+                                <Crown className="w-3 h-3" />
+                                <span>Super Admin</span>
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-xs font-mono text-slate-600">
+                          {u.email}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-slate-700">
+                          {targetIsSuper ? 'Chủ sở hữu / Super Admin' : u.department || 'Văn phòng'}
+                        </td>
+                        <td className="py-3 px-4">
+                          {targetIsSuper ? (
+                            <span className="inline-block px-2.5 py-1 text-xs font-semibold text-[#714B67] bg-[#714B67]/10 rounded-md">
+                              Super Admin (Quyền cao nhất)
+                            </span>
+                          ) : (
+                            <select
+                              disabled={roleSelectLocked}
+                              value={u.roleId}
+                              onChange={(e) =>
+                                handleUpdateUserRole(
+                                  u,
+                                  e.target.value,
+                                  u.status,
+                                  u.department
+                                )
+                              }
+                              className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-md disabled:opacity-60"
+                            >
+                              {roles
+                                .filter((r) => isSuperAdmin || r.id !== 'admin' || u.roleId === 'admin')
+                                .map((r) => (
+                                  <option key={r.id} value={r.id}>
+                                    {r.name}
+                                  </option>
+                                ))}
+                            </select>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <select
+                            disabled={statusSelectLocked}
+                            value={u.status}
+                            onChange={(e) =>
+                              handleUpdateUserRole(
+                                u,
+                                u.roleId,
+                                e.target.value as 'active' | 'inactive',
+                                u.department
+                              )
+                            }
+                            className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-md disabled:opacity-60"
+                          >
+                            <option value="active">Đang hoạt động</option>
+                            <option value="inactive">Tạm khóa</option>
+                          </select>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -382,7 +436,7 @@ export const SettingsRbacModule: React.FC<SettingsRbacModuleProps> = ({
                     const locked =
                       !canManage ||
                       (activeEditRole.id === 'admin' &&
-                        key === 'settingsManageRbac');
+                        (!isSuperAdmin || key === 'settingsManageRbac'));
                     return (
                       <button
                         key={key}

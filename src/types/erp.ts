@@ -112,7 +112,11 @@ export interface SalesOrder {
   customerPhone: string;
   salespersonName: string;
   orderDate: string;
-  status: 'quotation' | 'confirmed' | 'delivered' | 'invoiced' | 'cancelled';
+  promisedDelivery?: string;
+  activitySummary?: string;
+  templateName?: string;
+  teamName?: string;
+  status: 'quotation' | 'sent' | 'confirmed' | 'delivered' | 'invoiced' | 'cancelled';
   items: SalesOrderItem[];
   subtotal: number;
   taxRate: number;
@@ -121,6 +125,69 @@ export interface SalesOrder {
   invoiceStatus: 'to_invoice' | 'invoiced' | 'nothing';
   deliveryStatus: 'pending' | 'done';
   notes: string;
+  ownerId: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type SalesMarketplacePlatform = 'lazada' | 'shopee' | 'tiktok' | 'amazon';
+
+export interface SalesMarketplace {
+  id: string;
+  platform: SalesMarketplacePlatform;
+  name: string;
+  accountHandle: string;
+  region: string;
+  defaultSalesperson: string;
+  lastOrderSync: string;
+  status: 'active' | 'inactive' | 'pending';
+  isActive: boolean;
+  scope: 'company';
+  ownerId: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface SalesAmazonOffer {
+  id: string;
+  marketplaceName: string;
+  productId: string;
+  productName: string;
+  amazonSku: string;
+  fulfillmentChannel: 'FBA' | 'FBM';
+  syncInventory: boolean;
+  price: number;
+  scope: 'company';
+  ownerId: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface SalesQuotationTemplate {
+  id: string;
+  name: string;
+  templateType: 'quotation' | 'order';
+  validityDays: number;
+  onlineSignature: boolean;
+  onlinePayment: boolean;
+  notes: string;
+  items: SalesOrderItem[];
+  scope: 'company';
+  ownerId: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface SalesProviderConfig {
+  id: string;
+  providerType: 'delivery' | 'payment';
+  providerKey: string;
+  name: string;
+  status: 'disabled' | 'test' | 'enabled';
+  feeAmount: number;
+  apiKeyLabel: string;
+  notes: string;
+  scope: 'company';
   ownerId: string;
   createdAt?: unknown;
   updatedAt?: unknown;

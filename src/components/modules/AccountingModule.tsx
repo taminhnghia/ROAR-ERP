@@ -1,15 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   doc,
   serverTimestamp,
   setDoc,
-  updateDoc,
   deleteDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { Plus, CheckCircle2, CreditCard, Trash2, X } from 'lucide-react';
+import { Plus, CheckCircle2, CreditCard, Trash2, X, Search, ExternalLink } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../../firebase';
-import { Invoice, JournalEntry, RoleDefinition } from '../../types/erp';
+import { Invoice, JournalEntry, RoleDefinition, SalesOrder, StockMove } from '../../types/erp';
 import {
   formatVND,
   plusDaysISO,
@@ -19,10 +18,15 @@ import {
 
 interface AccountingModuleProps {
   activeTab: string;
+  onSelectTab: (tabId: string) => void;
   uid: string;
   role: RoleDefinition;
   invoices: Invoice[];
   journalEntries: JournalEntry[];
+  salesOrders?: SalesOrder[];
+  stockMoves?: StockMove[];
+  deepLink?: { query: string; nonce: number } | null;
+  onNavigateModule?: (moduleId: string, tabId?: string, query?: string) => void;
 }
 
 const CHART_OF_ACCOUNTS = [
@@ -40,15 +44,28 @@ const CHART_OF_ACCOUNTS = [
 
 export const AccountingModule: React.FC<AccountingModuleProps> = ({
   activeTab,
+  onSelectTab,
   uid,
   role,
   invoices,
   journalEntries,
+  salesOrders = [],
+  stockMoves = [],
+  deepLink,
+  onNavigateModule,
 }) => {
   const [typeFilter, setTypeFilter] = useState<'all' | 'customer_invoice' | 'vendor_bill'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (deepLink?.query) {
+      setSearchQuery(deepLink.query);
+      setTypeFilter('all');
+    }
+  }, [deepLink?.nonce]);
 
   // New invoice form
   const [invType, setInvType] = useState<'customer_invoice' | 'vendor_bill'>('customer_invoice');
@@ -58,8 +75,27 @@ export const AccountingModule: React.FC<AccountingModuleProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<'bank' | 'cash' | 'transfer'>('transfer');
 
   const filteredInvoices = useMemo(() => {
-    return invoices.filter((i) => typeFilter === 'all' || i.type === typeFilter);
-  }, [invoices, typeFilter]);
+    const q = searchQuery.trim().toLowerCase();
+    return invoices.filter(
+      (i) =>
+        (typeFilter === 'all' || i.type === typeFilter) &&
+        (!q ||
+          i.invoiceNumber.toLowerCase().includes(q) ||
+          i.partnerName.toLowerCase().includes(q) ||
+          (i.sourceOrderNumber || '').toLowerCase().includes(q))
+    );
+  }, [invoices, typeFilter, searchQuery]);
+
+  const filteredJournals = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return journalEntries.filter(
+      (j) =>
+        !q ||
+        j.entryNumber.toLowerCase().includes(q) ||
+        j.reference.toLowerCase().includes(q) ||
+        j.journal.toLowerCase().includes(q)
+    );
+  }, [journalEntries, searchQuery]);
 
   const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -181,11 +217,22 @@ export const AccountingModule: React.FC<AccountingModuleProps> = ({
   if (activeTab === 'journals') {
     return (
       <div className="max-w-7xl mx-auto p-6 space-y-5">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Bút toán nhật ký kép</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Tự động phát sinh khi ghi sổ hóa đơn hoặc ghi nhận thanh toán
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">Bút toán nhật ký kép</h1>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Tự động phát sinh khi ghi sổ hóa đơn hoặc ghi nhận thanh toán — nhấp để quay lại hóa đơn nguồn
+            </p>
+          </div>
+          <div className="relative w-full sm:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm số bút toán, hóa đơn..."
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#714B67]"
+            />
+          </div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -197,35 +244,57 @@ export const AccountingModule: React.FC<AccountingModuleProps> = ({
                 <th className="py-3 px-4 font-medium">Sổ nhật ký</th>
                 <th className="py-3 px-4 font-medium">TK Nợ</th>
                 <th className="py-3 px-4 font-medium">TK Có</th>
-                <th className="py-3 px-4 font-medium">Diễn giải</th>
+                <th className="py-3 px-4 font-medium">Diễn giải & Hóa đơn liên kết</th>
                 <th className="py-3 px-4 font-medium text-right">Số tiền</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {journalEntries.length === 0 ? (
+              {filteredJournals.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-xs text-slate-500">
-                    Chưa có bút toán nhật ký nào.
+                    Không có bút toán nhật ký phù hợp.
                   </td>
                 </tr>
               ) : (
-                journalEntries.map((je) => (
-                  <tr key={je.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono font-semibold text-slate-900">
-                      {je.entryNumber}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-xs text-slate-500 tabular-nums">
-                      {je.date}
-                    </td>
-                    <td className="py-3 px-4 text-slate-700">{je.journal}</td>
-                    <td className="py-3 px-4 text-xs text-slate-800">{je.debitAccount}</td>
-                    <td className="py-3 px-4 text-xs text-slate-800">{je.creditAccount}</td>
-                    <td className="py-3 px-4 text-xs text-slate-600">{je.reference}</td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
-                      {formatVND(je.amount)}
-                    </td>
-                  </tr>
-                ))
+                filteredJournals.map((je) => {
+                  const linkedInv = invoices.find(
+                    (i) =>
+                      je.reference.includes(i.invoiceNumber) ||
+                      je.entryNumber.includes(i.invoiceNumber)
+                  );
+                  return (
+                    <tr key={je.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 font-mono font-semibold text-slate-900">
+                        {je.entryNumber}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-slate-500 tabular-nums">
+                        {je.date}
+                      </td>
+                      <td className="py-3 px-4 text-slate-700">{je.journal}</td>
+                      <td className="py-3 px-4 text-xs text-slate-800">{je.debitAccount}</td>
+                      <td className="py-3 px-4 text-xs text-slate-800">{je.creditAccount}</td>
+                      <td className="py-3 px-4 text-xs text-slate-600">
+                        <div>{je.reference}</div>
+                        {linkedInv && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchQuery(linkedInv.invoiceNumber);
+                              onSelectTab('invoices');
+                            }}
+                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#714B67] hover:underline cursor-pointer"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>HĐ: {linkedInv.invoiceNumber}</span>
+                          </button>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                        {formatVND(je.amount)}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -307,25 +376,37 @@ export const AccountingModule: React.FC<AccountingModuleProps> = ({
         </div>
       )}
 
-      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
-        {[
-          { id: 'all', label: 'Tất cả hóa đơn' },
-          { id: 'customer_invoice', label: 'Hóa đơn bán (Phải thu)' },
-          { id: 'vendor_bill', label: 'Hóa đơn mua (Phải trả)' },
-        ].map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setTypeFilter(f.id as typeof typeFilter)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-              typeFilter === f.id
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+          {[
+            { id: 'all', label: 'Tất cả hóa đơn' },
+            { id: 'customer_invoice', label: 'Hóa đơn bán (Phải thu)' },
+            { id: 'vendor_bill', label: 'Hóa đơn mua (Phải trả)' },
+          ].map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setTypeFilter(f.id as typeof typeFilter)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                typeFilter === f.id
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tìm số hóa đơn, đơn nguồn, đối tác..."
+            className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#714B67]"
+          />
+        </div>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -333,7 +414,7 @@ export const AccountingModule: React.FC<AccountingModuleProps> = ({
           <table className="w-full text-left text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
-                <th className="py-3 px-4 font-medium">Số hóa đơn</th>
+                <th className="py-3 px-4 font-medium">Số hóa đơn & Liên kết</th>
                 <th className="py-3 px-4 font-medium">Loại</th>
                 <th className="py-3 px-4 font-medium">Đối tác</th>
                 <th className="py-3 px-4 font-medium">Hạn thanh toán</th>
@@ -346,25 +427,84 @@ export const AccountingModule: React.FC<AccountingModuleProps> = ({
               {filteredInvoices.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-10 text-center text-xs text-slate-500">
-                    Chưa có hóa đơn nào.
+                    Chưa có hóa đơn nào phù hợp.
                   </td>
                 </tr>
               ) : (
-                filteredInvoices.map((inv) => (
+                filteredInvoices.map((inv) => {
+                  const matchedOrder = salesOrders.find(
+                    (o) => inv.sourceOrderNumber && o.orderNumber === inv.sourceOrderNumber
+                  );
+                  const linkedMoves = inv.sourceOrderNumber
+                    ? stockMoves.filter(
+                        (m) =>
+                          m.reference.includes(inv.sourceOrderNumber) ||
+                          m.note.includes(inv.sourceOrderNumber)
+                      )
+                    : [];
+                  const linkedJournals = journalEntries.filter(
+                    (j) =>
+                      j.reference.includes(inv.invoiceNumber) ||
+                      j.entryNumber.includes(inv.invoiceNumber)
+                  );
+
+                  return (
                   <tr key={inv.id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4 font-mono font-semibold text-slate-900">
-                      {inv.invoiceNumber}
-                      {inv.sourceOrderNumber && (
-                        <span className="block text-[11px] font-normal text-slate-400">
-                          Nguồn: {inv.sourceOrderNumber}
-                        </span>
-                      )}
+                      <div>{inv.invoiceNumber}</div>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1 font-sans">
+                        {inv.sourceOrderNumber && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigateModule?.(
+                                'sales',
+                                matchedOrder?.status === 'quotation' ? 'quotations' : 'orders',
+                                inv.sourceOrderNumber
+                              )
+                            }
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-purple-50 text-[#714B67] text-[10px] font-semibold hover:bg-purple-100 cursor-pointer"
+                          >
+                            <ExternalLink className="w-2.5 h-2.5" />
+                            <span>Đơn: {inv.sourceOrderNumber}</span>
+                          </button>
+                        )}
+                        {linkedMoves.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigateModule?.('inventory', 'moves', inv.sourceOrderNumber)
+                            }
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-semibold hover:bg-amber-100 cursor-pointer"
+                          >
+                            <span>Kho ({linkedMoves.length})</span>
+                          </button>
+                        )}
+                        {linkedJournals.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchQuery(inv.invoiceNumber);
+                              onSelectTab('journals');
+                            }}
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-semibold hover:bg-sky-100 cursor-pointer"
+                          >
+                            <span>Bút toán ({linkedJournals.length})</span>
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-600">
                       {inv.type === 'customer_invoice' ? 'Bán hàng' : 'Nhà cung cấp'}
                     </td>
                     <td className="py-3 px-4 text-slate-800 font-medium">
-                      {inv.partnerName}
+                      <button
+                        type="button"
+                        onClick={() => onNavigateModule?.('contacts', 'contacts', inv.partnerName)}
+                        className="text-left hover:text-[#714B67] hover:underline cursor-pointer"
+                      >
+                        {inv.partnerName}
+                      </button>
                     </td>
                     <td className="py-3 px-4 font-mono text-xs text-slate-500 tabular-nums">
                       {inv.dueDate}
@@ -424,7 +564,8 @@ export const AccountingModule: React.FC<AccountingModuleProps> = ({
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

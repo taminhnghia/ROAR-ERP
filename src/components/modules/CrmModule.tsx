@@ -20,6 +20,7 @@ import {
   ChevronsRight,
   Clock,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   Filter,
   GripVertical,
@@ -54,6 +55,7 @@ import {
   CrmStage,
   CrmTag,
   CrmTeam,
+  Invoice,
   Product,
   SalesOrder,
 } from '../../types/erp';
@@ -75,8 +77,11 @@ interface CrmModuleProps {
   miningRequests: CrmLeadMiningRequest[];
   activityLogs: CrmActivityLog[];
   salesOrders: SalesOrder[];
+  invoices?: Invoice[];
   contacts: Contact[];
   products: Product[];
+  deepLink?: { query: string; nonce: number } | null;
+  onNavigateModule?: (moduleId: string, tabId?: string, query?: string) => void;
 }
 
 type PipelineViewMode = 'kanban' | 'list' | 'calendar' | 'pivot' | 'graph' | 'map' | 'activity';
@@ -121,8 +126,11 @@ export const CrmModule: React.FC<CrmModuleProps> = ({
   miningRequests,
   activityLogs,
   salesOrders,
+  invoices = [],
   contacts,
   products,
+  deepLink,
+  onNavigateModule,
 }) => {
   const shortUserName = useMemo(
     () => (userDisplayName || 'Tim').trim().split(/\s+/).slice(-1)[0] || 'Tim',
@@ -142,6 +150,12 @@ export const CrmModule: React.FC<CrmModuleProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyMineFilter, setOnlyMineFilter] = useState(true);
   const [selectedTeamFilter, setSelectedTeamFilter] = useState<string>('all');
+
+  useEffect(() => {
+    if (!deepLink?.query) return;
+    setSearchQuery(deepLink.query);
+    setOnlyMineFilter(false);
+  }, [deepLink?.nonce]);
   const [pipelineView, setPipelineView] = useState<PipelineViewMode>('kanban');
   const [activitiesView, setActivitiesView] = useState<'list' | 'kanban' | 'graph' | 'pivot' | 'calendar' | 'activity'>('list');
   const [quotationsView, setQuotationsView] = useState<'list' | 'kanban' | 'calendar' | 'pivot' | 'graph' | 'activity'>('list');
@@ -4478,6 +4492,86 @@ export const CrmModule: React.FC<CrmModuleProps> = ({
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-[#714B67]"
                 />
               </div>
+
+              {editingLead && onNavigateModule && (() => {
+                const partnerKey = (editingLead.partnerName || editingLead.contactName || '').trim().toLowerCase();
+                const leadNameKey = (editingLead.name || '').trim().toLowerCase();
+                const linkedOrders = salesOrders.filter(
+                  (o) =>
+                    (partnerKey && o.customerName.trim().toLowerCase() === partnerKey) ||
+                    (leadNameKey && (o.notes || '').toLowerCase().includes(leadNameKey))
+                );
+                const linkedInvoices = invoices.filter(
+                  (inv) =>
+                    (partnerKey && inv.partnerName.trim().toLowerCase() === partnerKey) ||
+                    linkedOrders.some(
+                      (o) => o.orderNumber.toLowerCase() === (inv.sourceOrderNumber || '').toLowerCase()
+                    )
+                );
+                const linkedContact = contacts.find(
+                  (c) => partnerKey && c.name.trim().toLowerCase() === partnerKey
+                );
+                const targetPartnerName = editingLead.partnerName || editingLead.contactName;
+
+                if (!targetPartnerName && linkedOrders.length === 0 && linkedInvoices.length === 0) {
+                  return null;
+                }
+
+                return (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Chứng từ liên kết (Đơn bán / Hóa đơn / Liên hệ)
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {targetPartnerName && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowLeadModal(false);
+                            onNavigateModule(
+                              'contacts',
+                              'contacts',
+                              linkedContact?.name || targetPartnerName
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white border border-slate-200 text-slate-700 hover:border-[#714B67] hover:text-[#714B67] rounded cursor-pointer"
+                        >
+                          <span>LH: {targetPartnerName}</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </button>
+                      )}
+                      {linkedOrders.map((o) => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          onClick={() => {
+                            setShowLeadModal(false);
+                            onNavigateModule('sales', 'quotations', o.orderNumber);
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 rounded cursor-pointer"
+                        >
+                          <span>Đơn: {o.orderNumber}</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </button>
+                      ))}
+                      {linkedInvoices.map((inv) => (
+                        <button
+                          key={inv.id}
+                          type="button"
+                          onClick={() => {
+                            setShowLeadModal(false);
+                            onNavigateModule('accounting', 'invoices', inv.invoiceNumber);
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 rounded cursor-pointer"
+                        >
+                          <span>HĐ: {inv.invoiceNumber}</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/70 flex justify-end gap-2">

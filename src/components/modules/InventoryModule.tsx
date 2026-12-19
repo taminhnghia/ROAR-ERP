@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   doc,
   serverTimestamp,
@@ -15,31 +15,48 @@ import {
   Check,
   Trash2,
   X,
+  ExternalLink,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../../firebase';
-import { Product, RoleDefinition, StockMove } from '../../types/erp';
+import { Invoice, Product, RoleDefinition, SalesOrder, StockMove } from '../../types/erp';
 import { formatNumber, formatVND, sanitizeId } from '../../utils/format';
 
 interface InventoryModuleProps {
   activeTab: string;
+  onSelectTab: (tabId: string) => void;
   uid: string;
   role: RoleDefinition;
   products: Product[];
   stockMoves: StockMove[];
+  salesOrders?: SalesOrder[];
+  invoices?: Invoice[];
+  deepLink?: { query: string; nonce: number } | null;
+  onNavigateModule?: (moduleId: string, tabId?: string, query?: string) => void;
 }
 
 export const InventoryModule: React.FC<InventoryModuleProps> = ({
   activeTab,
+  onSelectTab,
   uid,
   role,
   products,
   stockMoves,
+  salesOrders = [],
+  invoices = [],
+  deepLink,
+  onNavigateModule,
 }) => {
   const [search, setSearch] = useState('');
   const [showProductModal, setShowProductModal] = useState(false);
   const [showMoveModal, setShowMoveModal] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (deepLink?.query) {
+      setSearch(deepLink.query);
+    }
+  }, [deepLink?.nonce]);
 
   // Product form
   const [sku, setSku] = useState('');
@@ -69,6 +86,19 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({
         p.warehouse.toLowerCase().includes(q)
     );
   }, [products, search]);
+
+  const filteredMoves = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return stockMoves.filter(
+      (m) =>
+        !q ||
+        m.reference.toLowerCase().includes(q) ||
+        m.productName.toLowerCase().includes(q) ||
+        m.warehouse.toLowerCase().includes(q) ||
+        (m.partnerName || '').toLowerCase().includes(q) ||
+        (m.note || '').toLowerCase().includes(q)
+    );
+  }, [stockMoves, search]);
 
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -217,32 +247,78 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({
           </div>
         )}
 
+        <div className="relative max-w-sm">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tìm mã phiếu, đơn nguồn, sản phẩm..."
+            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#714B67]"
+          />
+        </div>
+
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
-                  <th className="py-3 px-4 font-medium">Mã phiếu</th>
+                  <th className="py-3 px-4 font-medium">Mã phiếu & Liên kết</th>
                   <th className="py-3 px-4 font-medium">Loại</th>
                   <th className="py-3 px-4 font-medium">Sản phẩm</th>
-                  <th className="py-3 px-4 font-medium">Kho</th>
+                  <th className="py-3 px-4 font-medium">Đối tác / Kho</th>
                   <th className="py-3 px-4 font-medium text-right">Số lượng</th>
                   <th className="py-3 px-4 font-medium">Trạng thái</th>
                   <th className="py-3 px-4 font-medium text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {stockMoves.length === 0 ? (
+                {filteredMoves.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-10 text-center text-xs text-slate-500">
-                      Chưa có phiếu kho nào.
+                      Chưa có phiếu kho nào phù hợp.
                     </td>
                   </tr>
                 ) : (
-                  stockMoves.map((m) => (
+                  filteredMoves.map((m) => {
+                    const linkedOrder = salesOrders.find(
+                      (o) =>
+                        m.reference.includes(o.orderNumber) ||
+                        (m.note || '').includes(o.orderNumber)
+                    );
+                    const linkedInv = linkedOrder
+                      ? invoices.find((i) => i.sourceOrderNumber === linkedOrder.orderNumber)
+                      : undefined;
+
+                    return (
                     <tr key={m.id} className="hover:bg-slate-50/70">
                       <td className="py-3 px-4 font-mono font-semibold text-slate-900">
-                        {m.reference}
+                        <div>{m.reference}</div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1 font-sans">
+                          {linkedOrder && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onNavigateModule?.('sales', 'orders', linkedOrder.orderNumber)
+                              }
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-purple-50 text-[#714B67] text-[10px] font-semibold hover:bg-purple-100 cursor-pointer"
+                            >
+                              <ExternalLink className="w-2.5 h-2.5" />
+                              <span>Đơn: {linkedOrder.orderNumber}</span>
+                            </button>
+                          )}
+                          {linkedInv && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onNavigateModule?.('accounting', 'invoices', linkedInv.invoiceNumber)
+                              }
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold hover:bg-emerald-100 cursor-pointer"
+                            >
+                              <span>HĐ: {linkedInv.invoiceNumber}</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-xs">
                         {m.moveType === 'in' && (
@@ -260,9 +336,31 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({
                         )}
                       </td>
                       <td className="py-3 px-4 text-slate-800 font-medium">
-                        {m.productName}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearch(m.productName);
+                            onSelectTab('products');
+                          }}
+                          className="text-left hover:text-[#714B67] hover:underline cursor-pointer"
+                        >
+                          {m.productName}
+                        </button>
                       </td>
-                      <td className="py-3 px-4 text-xs text-slate-600">{m.warehouse}</td>
+                      <td className="py-3 px-4 text-xs text-slate-600">
+                        <div>{m.warehouse}</div>
+                        {m.partnerName && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigateModule?.('contacts', 'contacts', m.partnerName)
+                            }
+                            className="text-[11px] text-teal-700 hover:underline cursor-pointer mt-0.5"
+                          >
+                            {m.partnerName}
+                          </button>
+                        )}
+                      </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
                         {formatNumber(m.quantity)}
                       </td>
@@ -291,7 +389,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({
                         )}
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -478,6 +577,11 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({
               ) : (
                 filteredProducts.map((p) => {
                   const isLow = p.qtyOnHand <= p.minStock;
+                  const moveCount = stockMoves.filter((m) => m.productId === p.id || m.productName === p.name).length;
+                  const orderCount = salesOrders.filter((o) =>
+                    o.items.some((it) => it.productId === p.id || it.productName === p.name)
+                  ).length;
+
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/70">
                       <td className="py-3 px-4 font-mono font-semibold text-slate-900">
@@ -485,7 +589,30 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({
                       </td>
                       <td className="py-3 px-4">
                         <p className="font-medium text-slate-900">{p.name}</p>
-                        <p className="text-xs text-slate-400">{p.category}</p>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <span className="text-xs text-slate-400">{p.category}</span>
+                          {moveCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSearch(p.name);
+                                onSelectTab('moves');
+                              }}
+                              className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-semibold hover:bg-sky-100 cursor-pointer"
+                            >
+                              {moveCount} phiếu kho
+                            </button>
+                          )}
+                          {orderCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onNavigateModule?.('sales', 'orders', p.name)}
+                              className="px-1.5 py-0.5 rounded bg-purple-50 text-[#714B67] text-[10px] font-semibold hover:bg-purple-100 cursor-pointer"
+                            >
+                              {orderCount} đơn bán
+                            </button>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-xs text-slate-600">{p.warehouse}</td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">

@@ -32,11 +32,18 @@ service cloud.firestore {
       return isVerified() && request.auth.uid == uid;
     }
 
+    function isSuperAdmin() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'taminhnghia.com@gmail.com';
+    }
+
     function isAdmin() {
-      return isVerified() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'nghiatm26101980@gmail.com' ||
-        request.auth.token.email == 'taminhnghia.com@gmail.com'
+      return isSuperAdmin() || (
+        isVerified() && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+          request.auth.token.email == 'nghiatm26101980@gmail.com'
+        )
       );
     }
 
@@ -150,13 +157,17 @@ service cloud.firestore {
 
     function isValidSalesOrder(data) {
       return data.keys().hasAll(['orderNumber', 'customerName', 'customerPhone', 'salespersonName', 'orderDate', 'status', 'items', 'subtotal', 'taxRate', 'taxAmount', 'totalAmount', 'invoiceStatus', 'deliveryStatus', 'notes', 'ownerId', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['orderNumber', 'customerName', 'customerPhone', 'salespersonName', 'orderDate', 'status', 'items', 'subtotal', 'taxRate', 'taxAmount', 'totalAmount', 'invoiceStatus', 'deliveryStatus', 'notes', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['orderNumber', 'customerName', 'customerPhone', 'salespersonName', 'orderDate', 'promisedDelivery', 'activitySummary', 'templateName', 'teamName', 'status', 'items', 'subtotal', 'taxRate', 'taxAmount', 'totalAmount', 'invoiceStatus', 'deliveryStatus', 'notes', 'ownerId', 'createdAt', 'updatedAt']) &&
         data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 40 &&
         data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
         data.customerPhone is string && data.customerPhone.size() <= 30 &&
         data.salespersonName is string && data.salespersonName.size() >= 1 && data.salespersonName.size() <= 80 &&
         data.orderDate is string && data.orderDate.size() >= 8 && data.orderDate.size() <= 20 &&
-        data.status in ['quotation', 'confirmed', 'delivered', 'invoiced', 'cancelled'] &&
+        (!('promisedDelivery' in data) || (data.promisedDelivery is string && data.promisedDelivery.size() <= 30)) &&
+        (!('activitySummary' in data) || (data.activitySummary is string && data.activitySummary.size() <= 160)) &&
+        (!('templateName' in data) || (data.templateName is string && data.templateName.size() <= 120)) &&
+        (!('teamName' in data) || (data.teamName is string && data.teamName.size() <= 80)) &&
+        data.status in ['quotation', 'sent', 'confirmed', 'delivered', 'invoiced', 'cancelled'] &&
         data.items is list && data.items.size() > 0 && data.items.size() <= 20 && data.items[0] is map &&
         data.subtotal is number && data.subtotal >= 0 &&
         data.taxRate is number && data.taxRate >= 0 && data.taxRate <= 100 &&
@@ -798,16 +809,83 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
-    // 1. Admins Collection
+    function isValidSalesMarketplace(data) {
+      return data.keys().hasAll(['platform', 'name', 'accountHandle', 'region', 'defaultSalesperson', 'lastOrderSync', 'status', 'isActive', 'scope', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['platform', 'name', 'accountHandle', 'region', 'defaultSalesperson', 'lastOrderSync', 'status', 'isActive', 'scope', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.platform in ['lazada', 'shopee', 'tiktok', 'amazon'] &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.accountHandle is string && data.accountHandle.size() <= 120 &&
+        data.region is string && data.region.size() <= 60 &&
+        data.defaultSalesperson is string && data.defaultSalesperson.size() <= 100 &&
+        data.lastOrderSync is string && data.lastOrderSync.size() <= 40 &&
+        data.status in ['active', 'inactive', 'pending'] &&
+        data.isActive is bool &&
+        data.scope == 'company' &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSalesAmazonOffer(data) {
+      return data.keys().hasAll(['marketplaceName', 'productId', 'productName', 'amazonSku', 'fulfillmentChannel', 'syncInventory', 'price', 'scope', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['marketplaceName', 'productId', 'productName', 'amazonSku', 'fulfillmentChannel', 'syncInventory', 'price', 'scope', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.marketplaceName is string && data.marketplaceName.size() >= 1 && data.marketplaceName.size() <= 100 &&
+        data.productId is string && data.productId.size() <= 128 &&
+        (data.productId == '' || isValidId(data.productId)) &&
+        data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120 &&
+        data.amazonSku is string && data.amazonSku.size() >= 1 && data.amazonSku.size() <= 60 &&
+        data.fulfillmentChannel in ['FBA', 'FBM'] &&
+        data.syncInventory is bool &&
+        data.price is number && data.price >= 0 &&
+        data.scope == 'company' &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSalesQuotationTemplate(data) {
+      return data.keys().hasAll(['name', 'templateType', 'validityDays', 'onlineSignature', 'onlinePayment', 'notes', 'items', 'scope', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'templateType', 'validityDays', 'onlineSignature', 'onlinePayment', 'notes', 'items', 'scope', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.templateType in ['quotation', 'order'] &&
+        data.validityDays is number && data.validityDays >= 0 && data.validityDays <= 365 &&
+        data.onlineSignature is bool &&
+        data.onlinePayment is bool &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.items is list && data.items.size() <= 20 &&
+        (data.items.size() == 0 || data.items[0] is map) &&
+        data.scope == 'company' &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSalesProviderConfig(data) {
+      return data.keys().hasAll(['providerType', 'providerKey', 'name', 'status', 'feeAmount', 'apiKeyLabel', 'notes', 'scope', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['providerType', 'providerKey', 'name', 'status', 'feeAmount', 'apiKeyLabel', 'notes', 'scope', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.providerType in ['delivery', 'payment'] &&
+        data.providerKey is string && data.providerKey.size() >= 1 && data.providerKey.size() <= 60 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.status in ['disabled', 'test', 'enabled'] &&
+        data.feeAmount is number && data.feeAmount >= 0 &&
+        data.apiKeyLabel is string && data.apiKeyLabel.size() <= 120 &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.scope == 'company' &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 1. Admins Collection (only Super Admin can grant/revoke other admins)
     match /admins/{uid} {
       allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list: if isAdmin() || (isVerified() && resource.data.uid == request.auth.uid);
-      allow create: if isValidId(uid) && isAdmin() && isValidAdminMarker(incoming()) && incoming().createdAt == request.time;
+      allow create: if isValidId(uid) && (isSuperAdmin() || (isAdmin() && uid == request.auth.uid)) && isValidAdminMarker(incoming()) && incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+      allow delete: if isValidId(uid) && isSuperAdmin() && uid != request.auth.uid && existing().email != 'taminhnghia.com@gmail.com';
     }
 
-    // 2. Users Collection (PII isolated to owner or admin)
+    // 2. Users Collection (PII isolated to owner or admin; Super Admin protected)
     match /users/{uid} {
       allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list: if isAdmin() || (isVerified() && resource.data.uid == request.auth.uid);
@@ -817,8 +895,10 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         (
-          isAdmin() ||
-          (uid == request.auth.uid && incoming().email == request.auth.token.email && incoming().roleId == 'viewer' && incoming().status == 'active')
+          isSuperAdmin() ||
+          (isAdmin() && incoming().roleId != 'admin') ||
+          (uid == request.auth.uid && incoming().email == request.auth.token.email && incoming().roleId == 'viewer' && incoming().status == 'active') ||
+          (uid == request.auth.uid && incoming().email == request.auth.token.email && request.auth.token.email == 'nghiatm26101980@gmail.com' && incoming().roleId == 'admin' && incoming().status == 'active')
         );
       allow update: if isValidId(uid) && isVerified() &&
         isValidUserAccount(incoming()) &&
@@ -826,18 +906,32 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'roleId', 'department', 'status', 'updatedAt'])) ||
-          (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+          (
+            isSuperAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'roleId', 'department', 'status', 'updatedAt']) &&
+            (existing().email != 'taminhnghia.com@gmail.com' || (incoming().roleId == 'admin' && incoming().status == 'active'))
+          ) ||
+          (
+            isAdmin() &&
+            existing().email != 'taminhnghia.com@gmail.com' &&
+            existing().roleId != 'admin' &&
+            incoming().roleId != 'admin' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'roleId', 'department', 'status', 'updatedAt'])
+          ) ||
+          (
+            isOwner(uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
         );
-      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+      allow delete: if isValidId(uid) && uid != request.auth.uid && existing().email != 'taminhnghia.com@gmail.com' && (isSuperAdmin() || (isAdmin() && existing().roleId != 'admin'));
     }
 
-    // 3. Roles Collection (RBAC matrix)
+    // 3. Roles Collection (RBAC matrix; admin role reserved for Super Admin)
     match /roles/{roleId} {
       allow get: if isValidId(roleId) && isVerified();
       allow list: if isAdmin() || (isVerified() && resource.data.isSystem in [true, false]);
       allow create: if isValidId(roleId) && isAdmin() && isValidRoleDefinition(incoming()) && incoming().id == roleId && incoming().updatedAt == request.time;
-      allow update: if isValidId(roleId) && isAdmin() && isValidRoleDefinition(incoming()) && incoming().id == existing().id && incoming().isSystem == existing().isSystem && incoming().updatedAt == request.time;
+      allow update: if isValidId(roleId) && (isSuperAdmin() || (isAdmin() && roleId != 'admin')) && isValidRoleDefinition(incoming()) && incoming().id == existing().id && incoming().isSystem == existing().isSystem && incoming().updatedAt == request.time;
       allow delete: if isValidId(roleId) && isAdmin() && existing().isSystem == false;
     }
 
@@ -850,7 +944,7 @@ service cloud.firestore {
         incoming().ownerId == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        (isAdmin() || hasPerm('inventoryCreate'));
+        (isAdmin() || hasPerm('inventoryCreate') || hasPerm('salesCreate'));
       allow update: if isValidId(productId) && isVerified() &&
         isValidProduct(incoming()) &&
         incoming().ownerId == existing().ownerId &&
@@ -858,7 +952,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         (
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['sku', 'name', 'category', 'unit', 'costPrice', 'salePrice', 'qtyOnHand', 'qtyReserved', 'minStock', 'warehouse', 'status', 'updatedAt'])) ||
-          (hasPerm('inventoryEdit') && incoming().diff(existing()).affectedKeys().hasOnly(['sku', 'name', 'category', 'unit', 'costPrice', 'salePrice', 'minStock', 'warehouse', 'status', 'updatedAt'])) ||
+          ((hasPerm('inventoryEdit') || hasPerm('salesEdit')) && incoming().diff(existing()).affectedKeys().hasOnly(['sku', 'name', 'category', 'unit', 'costPrice', 'salePrice', 'minStock', 'warehouse', 'status', 'updatedAt'])) ||
           (hasPerm('inventoryAdjust') && incoming().diff(existing()).affectedKeys().hasOnly(['qtyOnHand', 'qtyReserved', 'updatedAt']))
         );
       allow delete: if isValidId(productId) && isVerified() && (isAdmin() || hasPerm('inventoryDelete'));
@@ -903,11 +997,11 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'customerPhone', 'salespersonName', 'orderDate', 'status', 'items', 'subtotal', 'taxRate', 'taxAmount', 'totalAmount', 'invoiceStatus', 'deliveryStatus', 'notes', 'updatedAt'])) ||
-          (!(existing().status in ['invoiced', 'cancelled']) && hasPerm('salesEdit') && incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'customerPhone', 'items', 'subtotal', 'taxRate', 'taxAmount', 'totalAmount', 'notes', 'updatedAt'])) ||
-          (!(existing().status in ['invoiced', 'cancelled']) && hasPerm('salesApprove') && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deliveryStatus', 'invoiceStatus', 'updatedAt']))
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'customerPhone', 'salespersonName', 'orderDate', 'promisedDelivery', 'activitySummary', 'templateName', 'teamName', 'status', 'items', 'subtotal', 'taxRate', 'taxAmount', 'totalAmount', 'invoiceStatus', 'deliveryStatus', 'notes', 'updatedAt'])) ||
+          (!(existing().status in ['invoiced', 'cancelled']) && hasPerm('salesEdit') && incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'customerPhone', 'promisedDelivery', 'activitySummary', 'templateName', 'teamName', 'items', 'subtotal', 'taxRate', 'taxAmount', 'totalAmount', 'notes', 'updatedAt'])) ||
+          (!(existing().status in ['invoiced', 'cancelled']) && hasPerm('salesApprove') && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deliveryStatus', 'invoiceStatus', 'activitySummary', 'updatedAt']))
         );
-      allow delete: if isValidId(orderId) && isVerified() && (isAdmin() || (existing().status == 'quotation' && hasPerm('salesDelete')));
+      allow delete: if isValidId(orderId) && isVerified() && (isAdmin() || (existing().status in ['quotation', 'sent'] && hasPerm('salesDelete')));
     }
 
     // 7. Accounting Invoices
@@ -1735,6 +1829,94 @@ service cloud.firestore {
         incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isValidId(logId) && isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // 44. Sales Marketplaces
+    match /salesMarketplaces/{mktId} {
+      allow get: if isValidId(mktId) && isVerified() && (isAdmin() || hasPerm('salesView') || existing().ownerId == request.auth.uid);
+      allow list: if isAdmin() || (isVerified() && hasPerm('salesView') && resource.data.scope == 'company');
+      allow create: if isValidId(mktId) && isVerified() &&
+        isValidSalesMarketplace(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || hasPerm('salesCreate'));
+      allow update: if isValidId(mktId) && isVerified() &&
+        isValidSalesMarketplace(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'accountHandle', 'region', 'defaultSalesperson', 'lastOrderSync', 'status', 'isActive', 'updatedAt'])) ||
+          ((hasPerm('salesEdit') || existing().ownerId == request.auth.uid) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'accountHandle', 'region', 'defaultSalesperson', 'lastOrderSync', 'status', 'isActive', 'updatedAt']))
+        );
+      allow delete: if isValidId(mktId) && isVerified() && (isAdmin() || hasPerm('salesDelete') || existing().ownerId == request.auth.uid);
+    }
+
+    // 45. Sales Amazon Offers
+    match /salesAmazonOffers/{offerId} {
+      allow get: if isValidId(offerId) && isVerified() && (isAdmin() || hasPerm('salesView') || existing().ownerId == request.auth.uid);
+      allow list: if isAdmin() || (isVerified() && hasPerm('salesView') && resource.data.scope == 'company');
+      allow create: if isValidId(offerId) && isVerified() &&
+        isValidSalesAmazonOffer(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || hasPerm('salesCreate'));
+      allow update: if isValidId(offerId) && isVerified() &&
+        isValidSalesAmazonOffer(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          ((hasPerm('salesEdit') || existing().ownerId == request.auth.uid) && incoming().diff(existing()).affectedKeys().hasOnly(['marketplaceName', 'productId', 'productName', 'amazonSku', 'fulfillmentChannel', 'syncInventory', 'price', 'updatedAt']))
+        );
+      allow delete: if isValidId(offerId) && isVerified() && (isAdmin() || hasPerm('salesDelete') || existing().ownerId == request.auth.uid);
+    }
+
+    // 46. Sales Quotation Templates
+    match /salesQuotationTemplates/{tplId} {
+      allow get: if isValidId(tplId) && isVerified() && (isAdmin() || hasPerm('salesView') || existing().ownerId == request.auth.uid);
+      allow list: if isAdmin() || (isVerified() && hasPerm('salesView') && resource.data.scope == 'company');
+      allow create: if isValidId(tplId) && isVerified() &&
+        isValidSalesQuotationTemplate(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || hasPerm('salesCreate'));
+      allow update: if isValidId(tplId) && isVerified() &&
+        isValidSalesQuotationTemplate(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          ((hasPerm('salesEdit') || existing().ownerId == request.auth.uid) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'templateType', 'validityDays', 'onlineSignature', 'onlinePayment', 'notes', 'items', 'updatedAt']))
+        );
+      allow delete: if isValidId(tplId) && isVerified() && (isAdmin() || hasPerm('salesDelete') || existing().ownerId == request.auth.uid);
+    }
+
+    // 47. Sales Provider Configs (Delivery & Payment Providers)
+    match /salesProviderConfigs/{cfgId} {
+      allow get: if isValidId(cfgId) && isVerified() && (isAdmin() || hasPerm('salesView') || existing().ownerId == request.auth.uid);
+      allow list: if isAdmin() || (isVerified() && hasPerm('salesView') && resource.data.scope == 'company');
+      allow create: if isValidId(cfgId) && isVerified() &&
+        isValidSalesProviderConfig(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || hasPerm('salesCreate') || hasPerm('salesEdit'));
+      allow update: if isValidId(cfgId) && isVerified() &&
+        isValidSalesProviderConfig(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          ((hasPerm('salesEdit') || existing().ownerId == request.auth.uid) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'feeAmount', 'apiKeyLabel', 'notes', 'updatedAt']))
+        );
+      allow delete: if isValidId(cfgId) && isVerified() && (isAdmin() || hasPerm('salesDelete') || existing().ownerId == request.auth.uid);
     }
   }
 }

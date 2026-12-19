@@ -56,6 +56,7 @@ interface ContactsModuleProps {
   contacts: Contact[];
   tags: ContactTag[];
   cities: ContactCity[];
+  deepLink?: { query: string; nonce: number } | null;
 }
 
 type ContactsViewMode = 'list' | 'kanban' | 'map' | 'hierarchy' | 'activity';
@@ -70,9 +71,16 @@ export const ContactsModule: React.FC<ContactsModuleProps> = ({
   contacts,
   tags,
   cities,
+  deepLink,
 }) => {
   const [viewMode, setViewMode] = useState<ContactsViewMode>('list');
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (deepLink?.query) {
+      setSearchQuery(deepLink.query);
+    }
+  }, [deepLink?.nonce]);
   const [typeFilter, setTypeFilter] = useState<'all' | 'company' | 'person'>('all');
   const [pageIndex, setPageIndex] = useState(0);
   const [showDotsMenu, setShowDotsMenu] = useState(false);
